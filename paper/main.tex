@@ -1,0 +1,376 @@
+% =====================================================================
+% CARES -- revised manuscript, v2 (IEEE conference format)
+% Compile on Overleaf: pdfLaTeX -> BibTeX -> pdfLaTeX x2.
+%
+% HOW RESULTS GET INTO THIS PAPER
+%   1. Run cares_experiments/cares.py on Kaggle (see its README).
+%   2. Upload the folder  cares_out/generated/  into this Overleaf project
+%      as  generated/  (next to main.tex).
+%   3. Recompile. Tables, figures, dataset statistics and headline numbers
+%      are filled in automatically from generated/.
+%   4. Rewrite every paragraph marked [TODO] in the Results section so it
+%      describes what the tables actually show. Do NOT keep a claim the
+%      numbers do not support.
+%
+% Red [TODO: ...] markers flag things only you can supply.
+% \drafttrue -> \draftfalse hides them (resolve them first).
+% =====================================================================
+\documentclass[conference]{IEEEtran}
+
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{pifont}
+\usepackage{cite}
+\usepackage{url}
+\usepackage{makecell}
+
+\newif\ifdraft
+\drafttrue
+\ifdraft
+  \newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO:} #1\textbf{]}}}
+\else
+  \newcommand{\todo}[1]{}
+\fi
+
+\newcommand{\cares}{\textsc{Cares}}
+\newcommand{\cmark}{\ding{51}}
+\newcommand{\xmark}{\ding{55}}
+\newcommand{\pmark}{$\circ$}
+
+% ---- generated results (from cares.py analyze) ----------------------
+\IfFileExists{generated/numbers.tex}{\input{generated/numbers.tex}}{}
+\newcommand{\pending}{\textcolor{red}{\textbf{??}}}
+\providecommand{\BeautyUsers}{\pending}\providecommand{\BeautyItems}{\pending}
+\providecommand{\BeautyInter}{\pending}\providecommand{\BeautyAvgLen}{\pending}
+\providecommand{\BeautyDensity}{\pending}
+\providecommand{\MovieLensUsers}{\pending}\providecommand{\MovieLensItems}{\pending}
+\providecommand{\MovieLensInter}{\pending}\providecommand{\MovieLensAvgLen}{\pending}
+\providecommand{\MovieLensDensity}{\pending}
+\providecommand{\BeautySeeds}{\pending}
+\providecommand{\BeautyRecallChange}{\pending}\providecommand{\BeautyRecallBest}{\pending}
+\providecommand{\BeautyNDCGChange}{\pending}
+\providecommand{\BeautyEntropyChange}{\pending}\providecommand{\BeautyEntropyBest}{\pending}
+\providecommand{\BeautyECIChange}{\pending}\providecommand{\BeautyLTSChange}{\pending}
+\providecommand{\BeautyAPRChange}{\pending}
+\providecommand{\BeautyExtEntropyChange}{\pending}\providecommand{\BeautyExtAPRChange}{\pending}
+\providecommand{\MovieLensEntropyChange}{\pending}\providecommand{\MovieLensAPRChange}{\pending}
+\providecommand{\MovieLensRecallChange}{\pending}
+\providecommand{\BeautyCCPEr}{\pending}\providecommand{\BeautyIPSr}{\pending}\providecommand{\BeautyDMr}{\pending}
+\newcommand{\gentable}[1]{\IfFileExists{generated/tables/#1.tex}{\input{generated/tables/#1.tex}}%
+  {\begin{table}[t]\centering\fbox{\parbox{0.9\columnwidth}{\centering\todo{Table \texttt{\detokenize{#1}} will appear here after you upload \texttt{generated/} from the Kaggle run.}}}\end{table}}}
+\newcommand{\genfig}[3]{\begin{figure}[t]\centering
+  \IfFileExists{generated/figures/#1.pdf}{\includegraphics[width=\columnwidth]{generated/figures/#1.pdf}}%
+  {\fbox{\parbox{0.9\columnwidth}{\centering\todo{Figure \texttt{\detokenize{#1}} appears after the Kaggle run.}}}}
+  \caption{#2}\label{#3}\end{figure}}
+
+\begin{document}
+
+\title{CARES: Causal, Adaptive and Responsible Recommendation for Long-Term User Interest Health}
+
+\author{\IEEEauthorblockN{Sahil Atwal}
+\IEEEauthorblockA{Dept. of CSE \& IT\\
+Jaypee University of Information Technology, Waknaghat\\
+Solan, Himachal Pradesh, India\\
+255032001@juitsolan.in}}
+
+\maketitle
+
+\begin{abstract}
+Recommender systems trained to predict the next interaction achieve strong short-term engagement but can narrow users' interests over time. We present \cares{}, a framework that treats recommendation as the long-term cultivation of user interests. \cares{} combines (1) a causal user world model, learned from interaction logs, that predicts how consuming an item shifts a user's interests; (2) Preference-Aware Reinforcement Learning (PARL), a slate policy trained in the world model on a reward that balances engagement, diversity, satisfaction, and interest resilience; and (3) a responsible simulation sandbox that selects reward weightings from a Pareto front and audits policies against a held-out simulated population before deployment. We introduce Adaptive Preference Resilience (APR), a metric of sustained engagement with content outside a user's established interests, and validate a world-model-based doubly robust estimator (CCPE) against simulator ground truth. To guard against a model being graded by its own simulator, every method is also evaluated in an independent simulator with different dynamics. \todo{Rewrite this final sentence after the runs, using the generated numbers. Template: On Amazon Beauty and MovieLens-1M, \cares{} changes Recall@10 by \BeautyRecallChange\% while changing interest entropy by \BeautyEntropyChange\% and APR by \BeautyAPRChange\% relative to the strongest baseline; report the external-simulator result honestly, whichever way it goes.}
+\end{abstract}
+
+\begin{IEEEkeywords}
+Recommender systems, causal inference, reinforcement learning, responsible AI, long-term satisfaction, simulation, off-policy evaluation, multi-objective optimization
+\end{IEEEkeywords}
+
+% ---------------------------------------------------------------------
+\section{Introduction}
+% ---------------------------------------------------------------------
+Recommender systems (RS) drive engagement on e-commerce, streaming, and social platforms. The dominant paradigm trains models on historical user--item interactions to predict the next item a user is likely to engage with~\cite{he2017ncf,kang2018sasrec}. This works well for short-term metrics such as click-through rate, but it has known side effects. Repeatedly serving content similar to past consumption can narrow the range of content users see, the so-called filter bubble~\cite{pariser2011filter,nguyen2014filterbubble}, and feedback loops between recommendations and observed behavior can homogenize consumption across users~\cite{chaney2018confounding}. Optimizing for immediate reward can also favor content that is engaging in the moment but unsatisfying over time~\cite{afsar2022rlsurvey}.
+
+Reinforcement learning (RL) introduces a long-term horizon~\cite{zheng2018drn,chen2019topk}, fairness-aware methods mitigate bias~\cite{burke2018balanced,wu2021fairgraph}, and large language models bring richer content understanding~\cite{sanner2023llm,geng2022p5}. These approaches still learn from correlations in logged data and rarely model how a recommendation \emph{changes} a user's future preferences, nor do they test a policy's population-level effects before deployment.
+
+We argue that a recommender aiming at long-term user well-being should answer counterfactual questions such as ``How would this user's interests evolve under a more diverse content diet?'' To this end we introduce \cares{}. Our contributions are:
+\begin{enumerate}
+  \item A \textbf{causal user world model} that represents a user as a distribution over latent interest factors and learns, from logs, a sparse influence graph describing how consuming an item of one kind shifts interest toward others (Section~\ref{sec:wm}).
+  \item \textbf{PARL}, a Plackett--Luce slate policy trained in the world model on a five-term reward (Section~\ref{sec:parl}).
+  \item A \textbf{responsible simulation sandbox} that selects reward weights from an empirical Pareto front and audits policies against a held-out simulated population (Sections~\ref{sec:pareto}--\ref{sec:audit}).
+  \item \textbf{APR}, a resilience metric, and \textbf{CCPE}, a world-model-based doubly robust estimator, which we validate against ground truth in an independent simulator (Sections~\ref{sec:apr},~\ref{sec:ccpe}).
+\end{enumerate}
+
+% ---------------------------------------------------------------------
+\section{Related Work}
+% ---------------------------------------------------------------------
+\textbf{Sequential and graph recommenders.} SASRec~\cite{kang2018sasrec} and BERT4Rec~\cite{sun2019bert4rec} model interaction sequences with self-attention, and LightGCN~\cite{he2020lightgcn} propagates embeddings over the user--item graph. They are strong next-item predictors but optimize a one-step objective.
+
+\textbf{RL-based recommendation.} DRN~\cite{zheng2018drn} applies deep Q-learning to news recommendation with a reward that includes user return, and Chen et al.~\cite{chen2019topk} correct off-policy bias in a REINFORCE recommender deployed at scale; Afsar et al.~\cite{afsar2022rlsurvey} survey the area. Rewards are typically engagement-based; \cares{} adds explicit diversity, satisfaction, and resilience terms.
+
+\textbf{Causal recommendation and off-policy evaluation.} Schnabel et al.~\cite{schnabel2016treatments} treat recommendations as interventions and debias learning with propensity weighting, and Wang et al.~\cite{wang2020causalrec} address unobserved confounding. Doubly robust (DR) estimation~\cite{dudik2011doubly} combines a direct outcome model with importance weighting; CCPE uses the world model as its outcome model.
+
+\textbf{Simulation and feedback loops.} RecSim~\cite{ie2019recsim} and KuaiSim~\cite{zhao2023kuaisim} provide configurable user simulators, and Chaney et al.~\cite{chaney2018confounding} use simulation to show how feedback loops homogenize behavior. Our external simulator follows the latter's drift-toward-consumption design.
+
+\textbf{Multi-objective recommendation.} Lin et al.~\cite{lin2019pareto} compute Pareto-efficient trade-offs between GMV and CTR, and Multi-FR~\cite{wu2023multifr} uses multiple-gradient descent to balance accuracy and multi-stakeholder fairness.
+
+Table~\ref{tab:position} summarizes how \cares{} differs from representative prior work.
+
+\begin{table}[t]
+\centering
+\caption{Positioning against representative prior work. \cmark: addressed; \pmark: partially; \xmark: not addressed.}
+\label{tab:position}
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{tabular}{lcccc}
+\toprule
+Work & \makecell{Models\\preference\\change} & \makecell{Long-term\\objective} & \makecell{Multi-\\objective} & \makecell{Pre-deploy.\\population\\audit} \\
+\midrule
+SASRec~\cite{kang2018sasrec}, LightGCN~\cite{he2020lightgcn} & \xmark & \xmark & \xmark & \xmark \\
+DRN~\cite{zheng2018drn} & \xmark & \cmark & \pmark & \xmark \\
+Chen et al.~\cite{chen2019topk} & \xmark & \cmark & \xmark & \xmark \\
+Multi-FR~\cite{wu2023multifr} & \xmark & \xmark & \cmark & \xmark \\
+RecSim~\cite{ie2019recsim} & \cmark & \pmark & \xmark & \pmark \\
+\midrule
+\cares{} (ours) & \cmark & \cmark & \cmark & \cmark \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ---------------------------------------------------------------------
+\section{Problem Formulation}\label{sec:problem}
+% ---------------------------------------------------------------------
+Let $\mathcal{U}$ be the set of users and $\mathcal{I}$ the set of items. Each item $i$ has an embedding $v_i \in \mathbb{R}^{d}$ and a category $c(i) \in \{1,\dots,K\}$; categories are obtained by $k$-means clustering of item embeddings and serve as latent interest factors. A user's interest state $u_t \in \Delta^{K}$ (the probability simplex) describes how their interest is spread across the $K$ factors at step $t$.
+
+We cast recommendation as a Markov decision process $(\mathcal{S}, \mathcal{A}, P, r, \gamma_d)$. The state $s_t$ comprises the user's interaction history; since $u_t$ is not directly observable, the policy uses an estimate $\hat{u}_t$ computed from history by exponential smoothing, $\hat{u}_{t+1} = (1-\eta)\hat{u}_t + \eta\, e_{c(i_t)}$, where $e_k$ is the $k$-th standard basis vector and $i_t$ the consumed item. An action $a_t$ is a slate of $L$ items. The transition $P$ is given by the user's response and the resulting change in $u_t$ (Section~\ref{sec:wm}). The reward $r_t$ combines several objectives (Section~\ref{sec:parl}), and the goal is a policy maximizing $\mathbb{E}\big[\sum_{t} \gamma_d^{\,t} r_t\big]$ while not degrading population-level interest health. Table~\ref{tab:notation} lists the notation.
+
+\begin{table}[t]
+\centering
+\caption{Notation.}
+\label{tab:notation}
+\footnotesize
+\begin{tabular}{ll}
+\toprule
+Symbol & Meaning \\
+\midrule
+$K$, $c(i)$ & number of interest factors; category of item $i$ \\
+$v_i$ & item embedding (truncated SVD of the interaction matrix) \\
+$u_t$, $\hat{u}_t$ & latent interest state; its estimate from history \\
+$A \in \mathbb{R}^{K\times K}$ & learned influence graph between interest factors \\
+$f_{\text{eng}}(u,i)$ & predicted engagement probability \\
+$L$, $C$ & slate size; number of candidate items \\
+$\alpha,\beta,\delta,\gamma$ & weights of diversity, satisfaction, resilience, aversion \\
+$E_t$ & established categories, $\{k : \hat{u}_{t,k} > 1/K\}$ \\
+$T$, $M$ & simulation horizon; simulated population size \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ---------------------------------------------------------------------
+\section{The CARES Framework}
+% ---------------------------------------------------------------------
+Fig.~\ref{fig:arch} shows the architecture and Algorithm~\ref{alg:cares} the full procedure.
+
+\begin{figure}[t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners=2pt, minimum width=2.0cm, minimum height=0.8cm, align=center, font=\small},
+  sbox/.style={draw, rounded corners=2pt, minimum width=2.0cm, minimum height=0.7cm, align=center, font=\small, fill=gray!10},
+  arr/.style={-{Latex[length=2mm]}, thick},
+  node distance=0.9cm]
+  \node[box] (hist) {User history\\(logged data)};
+  \node[box, right=of hist] (wm) {Causal world\\model};
+  \node[box, right=of wm] (parl) {PARL\\agent};
+  \node[box, right=of parl] (rec) {Candidate\\policy};
+  \draw[arr] (hist) -- (wm);
+  \draw[arr] (wm) -- node[above, font=\scriptsize]{$u_t,\,r_t$} (parl);
+  \draw[arr] (parl) -- (rec);
+  \node[sbox, below=1.3cm of wm] (ccpe) {CCPE};
+  \node[sbox, below=1.3cm of parl] (par) {Pareto\\selection};
+  \node[sbox, below=1.3cm of rec] (apr) {APR \&\\health metrics};
+  \begin{scope}[on background layer]
+    \node[draw, dashed, rounded corners=3pt, fit=(ccpe)(par)(apr), inner sep=7pt] (sb) {};
+  \end{scope}
+  \node[font=\small, anchor=north] at (sb.south) {Responsible simulation sandbox};
+  \draw[arr] (rec.south) -- (sb.north -| rec.south);
+  \draw[arr, dashed] (sb.west) -| node[pos=0.7, left, font=\scriptsize, align=right]{reject /\\fine-tune} (hist.south);
+  \draw[arr] (sb.north -| wm.south) -- node[right, font=\scriptsize]{simulate} (wm.south);
+\end{tikzpicture}}
+\caption{\cares{} architecture. Policies trained by PARL in the world model are evaluated (CCPE), compared across reward weightings (Pareto selection), and audited for population-level health before deployment.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Causal User World Model}\label{sec:wm}
+\textbf{Interest dynamics.} We posit a causal graph $\mathcal{G}$ over interest factors whose weighted adjacency matrix $A$ encodes how consuming an item of category $k$ shifts interest toward category $k'$. The transition is
+\begin{equation}
+  u_{t+1} = (1-\eta)\,u_t + \eta\,\mathrm{softmax}\big(\log u_t + A_{c(i_t)} + h_\phi(u_t)\big), \label{eq:trans}
+\end{equation}
+where the $\log u_t$ term anchors the update on the user's current interests, $A_{c(i_t)}$ is the row of $A$ for the consumed category (one message-passing step from that node of $\mathcal{G}$) and $h_\phi$ is a two-layer MLP capturing state-dependent effects. $A$ and $\phi$ are learned from logged sequences by minimizing the cross-entropy of the next consumed category, with teacher forcing on the smoothed history $\hat{u}_t$ and an $\ell_1$ penalty on the off-diagonal entries of $A$ so that $\mathcal{G}$ stays sparse. Because the target is the \emph{next} category after an exposure, $A$ estimates the effect of consuming one kind of content on subsequent interest; it is causal under the assumption that, conditional on $\hat{u}_t$, which item was consumed is unconfounded with the user's next choice, an assumption we revisit in Section~\ref{sec:threats}.
+
+\textbf{Engagement.} The probability that a user in state $u$ engages with item $i$ is
+\begin{equation}
+  f_{\text{eng}}(u,i) = \sigma\big(g_\psi([u;\,v_i;\,\log u_{c(i)}])\big), \label{eq:eng}
+\end{equation}
+with $g_\psi$ a two-layer MLP trained by binary cross-entropy on observed next items against $n_{\text{neg}}=4$ random negatives.
+
+\textbf{Simulated user.} A sandbox user has hidden state $u_t$, per-category fatigue $\varphi_t \in [0,1]^K$, and susceptibility $s \sim \mathcal{U}(0.05, 0.4)$. Shown slate $a_t$, the user engages with item $i \in a_t$ with probability proportional to $q_i = f_{\text{eng}}(u_t,i)(1-\varphi_{t,c(i)})$, or with no item with probability proportional to a constant $w_0$. Satisfaction from a consumed item is $q_i$. After consuming $i$, fatigue decays and accumulates, $\varphi_{t+1} = \rho_f \varphi_t + s\,e_{c(i)} \odot (1-\rho_f\varphi_t)$, and $u_t$ evolves by~\eqref{eq:trans}. The fatigue mechanism is a modeling assumption, not learned from data; because it favors variety by construction, we also evaluate every policy in an independent simulator without it (Section~\ref{sec:setup}).
+
+\subsection{Preference-Aware Reinforcement Learning (PARL)}\label{sec:parl}
+\textbf{Policy.} PARL re-ranks the top $C=100$ unseen items scored by a trained SASRec model. Each candidate $i$ has features $x_i$: its standardized SASRec score, its candidate rank, $f_{\text{eng}}(\hat{u}_t,i)$, log popularity, $K\hat{u}_{t,c(i)}$, and a novelty flag $\mathbb{1}[c(i)\notin E_t]$. A two-headed MLP outputs a base score $b(x_i)$ and a sensitivity $\kappa(x_i)$, and the slate is built by sequential (Plackett--Luce) sampling without replacement, where at position $j$
+\begin{equation}
+  \pi(i \mid s_t, a_{t,<j}) \propto \exp\!\big(b(x_i) + \kappa(x_i)\, n_{c(i)}/L\big),
+\end{equation}
+and $n_{c(i)}$ counts slate items already chosen from $i$'s category. This lets the policy learn how strongly to diversify the slate.
+
+\textbf{Reward.} With $L$ the slate size, the per-step reward is
+\begin{equation}
+  r_t = r^{\text{eng}}_t + \alpha\, r^{\text{div}}_t + \beta\, r^{\text{sat}}_t + \delta\, r^{\text{res}}_t - \gamma\, r^{\text{av}}_t , \label{eq:reward}
+\end{equation}
+where $r^{\text{eng}}_t \in \{0,1\}$ indicates engagement; $r^{\text{div}}_t$ is the number of distinct categories in the slate divided by $L$; $r^{\text{sat}}_t$ is the satisfaction of the consumed item; $r^{\text{res}}_t = \mathrm{NR}_t \cdot \mathbb{1}[\text{novel engagement}]$ is the per-step resilience term of~\eqref{eq:apr}; and $r^{\text{av}}_t = 1 - r^{\text{eng}}_t$ penalizes slates the user ignores.
+
+\textbf{Training.} PARL is trained with REINFORCE on episodes of $H=20$ steps for batches of 256 users drawn from a training population, using discounted returns ($\gamma_d=0.95$), per-step batch-normalized advantages, an entropy bonus of $0.01$, and Adam (learning rate $10^{-3}$) for 300 iterations. The SASRec model and world model are frozen.
+
+\subsection{Pareto Selection of Reward Weights}\label{sec:pareto}
+The weights in~\eqref{eq:reward} fix a trade-off in advance. Instead, we treat recommendation as the multi-objective problem
+\begin{equation}
+  \max_{\pi}\ \big(\mathrm{CTR}(\pi),\, \mathrm{Ent}(\pi),\, \mathrm{LTS}(\pi),\, \mathrm{APR}(\pi)\big),
+\end{equation}
+train PARL policies for 12 weight vectors $(\alpha,\beta,\delta,\gamma) \in \{0, 0.25, 0.5, 1\}^4$ (a default $(0.5,0.5,0.5,0.5)$ plus 11 random draws), evaluate each on a validation population, and keep the non-dominated set. From that set we discard points whose CTR is below 95\% of the front's maximum and select the point maximizing the mean of min--max-normalized entropy, LTS, and APR. Weighted rewards thus train individual policies, and Pareto selection operates across them. Selection is performed once, on the first seed, and the chosen weights are reused for all seeds.
+
+\subsection{Responsible Simulation Sandbox}\label{sec:audit}
+Users are split into disjoint populations for training episodes (60\%), validation (20\%), and reporting (20\%). The audit runs a policy for $T=100$ steps on $M=1000$ validation users and compares it with the deployed reference policy (SASRec). A policy passes if it does not lower interest entropy or APR and does not raise the Echo Chamber Index. A failing policy is fine-tuned for 100 further iterations with $\alpha$ and $\delta$ multiplied by $1.5$, for at most two rounds. Population health metrics are:
+\begin{itemize}
+  \item \textbf{CTR}: engagements per step.
+  \item \textbf{Interest entropy}: Shannon entropy (nats) of the categories each user consumed over the horizon, averaged over users.
+  \item \textbf{Echo Chamber Index}: $\mathrm{ECI} = 1 - \bar{\sigma}^2_T/\bar{\sigma}^2_0$, where $\bar{\sigma}^2_t$ is the across-user variance of the latent interest state, averaged over dimensions. Positive values mean user interests converge (a population-level echo chamber), negative values mean they diverge. Lower is better.
+  \item \textbf{Long-term satisfaction}: $\mathrm{LTS} = \sum_{t=1}^{T} r^{\text{sat}}_t$, averaged over users.
+  \item \textbf{APR}: defined below.
+  \item \textbf{Fairness deviation}: variance, across activity quartiles, of mean LTS.
+\end{itemize}
+
+\subsection{Adaptive Preference Resilience (APR)}\label{sec:apr}
+Let $E_t = \{k : \hat{u}_{t,k} > 1/K\}$ be the categories in which a user's interest exceeds the uniform level. For a user over $T$ steps,
+\begin{equation}
+  \mathrm{APR} = \frac{1}{T}\sum_{t=1}^{T} \mathrm{NR}_t \cdot \mathrm{RS}_t, \label{eq:apr}
+\end{equation}
+where the novelty ratio $\mathrm{NR}_t$ is the fraction of slate items whose category is outside $E_t$, and the retention signal $\mathrm{RS}_t = 1$ if the user engages with such an item at step $t$ and $0$ otherwise.
+
+\textbf{Properties.} APR lies in $[0,1]$. It is $0$ when no novel items are shown (pure exploitation) and also when novel items are shown but ignored, so neither indiscriminate exploration nor narrow exploitation scores well; it is high only when novel exposure is sustained \emph{and} engaged with. Because $E_t$ is recomputed each step, categories that a user has adopted stop counting as novel, so APR rewards continued exploration rather than a single shift. This distinguishes APR from novelty metrics, which measure exposure alone, and from serendipity metrics, which score individual unexpected-but-relevant items without tracking how a user's established interests evolve.
+
+\subsection{Causal Counterfactual Policy Evaluation (CCPE)}\label{sec:ccpe}
+Given logged data $\{(x_n, a_n, y_n)\}_{n=1}^N$ from a logging policy $\pi_0$, the inverse propensity score estimator of a target policy $\pi$ is
+\begin{equation}
+  \hat{V}_{\text{IPS}}(\pi) = \frac{1}{N}\sum_{n=1}^{N} \frac{\pi(a_n \mid x_n)}{\pi_0(a_n \mid x_n)}\, y_n .
+\end{equation}
+Following~\cite{dudik2011doubly}, CCPE uses the doubly robust estimator
+\begin{multline}
+  \hat{V}_{\text{DR}}(\pi) = \frac{1}{N}\sum_{n=1}^{N}\Big[\sum_{a}\pi(a \mid x_n)\,\hat{y}(x_n,a) \\
+  + \frac{\pi(a_n \mid x_n)}{\pi_0(a_n \mid x_n)}\big(y_n - \hat{y}(x_n,a_n)\big)\Big],
+\end{multline}
+whose outcome model $\hat{y}$ is a logistic calibration, fitted on the logs, of the world model's engagement logit together with the SASRec score and log popularity. DR is unbiased if either $\pi_0$ or $\hat{y}$ is correct and typically has lower variance than IPS.
+
+\begin{algorithm}[t]
+\caption{\cares{} training and selection}
+\label{alg:cares}
+\begin{algorithmic}[1]
+\Require logs $\mathcal{D}$; populations $\mathcal{U}_{\text{tr}}, \mathcal{U}_{\text{val}}$; weight candidates $\mathcal{W}$; reference policy $\pi_{\text{ref}}$
+\State Fit item embeddings and $K$ categories; train SASRec on $\mathcal{D}$
+\State Fit world model ($A$, $h_\phi$, $g_\psi$) on $\mathcal{D}$ \Comment{Sec.~\ref{sec:wm}}
+\For{$w \in \mathcal{W}$}
+  \State $\pi_w \gets$ \Call{TrainPARL}{$w$, $\mathcal{U}_{\text{tr}}$} \Comment{REINFORCE in world model}
+  \State $o_w \gets$ (CTR, Ent, LTS, APR) of $\pi_w$ on $\mathcal{U}_{\text{val}}$
+\EndFor
+\State $w^\star \gets$ select from Pareto front of $\{o_w\}$ \Comment{Sec.~\ref{sec:pareto}}
+\State $\pi \gets \pi_{w^\star}$
+\For{round $= 1$ to $2$}
+  \If{$\pi$ passes audit against $\pi_{\text{ref}}$ on $\mathcal{U}_{\text{val}}$} \textbf{break} \EndIf
+  \State $\alpha \gets 1.5\alpha$; $\delta \gets 1.5\delta$; fine-tune $\pi$ \Comment{Sec.~\ref{sec:audit}}
+\EndFor
+\State \Return $\pi$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Computational Cost}
+Each PARL update simulates $256 \times 20$ user-steps, each requiring one SASRec forward pass and one world-model evaluation over $C$ candidates, so training costs $O(I_{\text{PARL}}\, B\, H\, (F_{\text{SAS}} + C))$, where $F_{\text{SAS}}$ is the cost of a SASRec forward pass. The sandbox adds $O(M\,T)$ such steps per evaluated policy, and Pareto selection multiplies training by $|\mathcal{W}|=12$ once. \todo{Report measured wall-clock time on the Kaggle GPU from the run log (``seed N finished in X min'').}
+
+% ---------------------------------------------------------------------
+\section{Experiments}\label{sec:exp}
+% ---------------------------------------------------------------------
+We address four research questions. \textbf{RQ1:} What does optimizing for long-term health cost in short-term accuracy? \textbf{RQ2:} Does \cares{} improve long-term health in the sandbox, and does the improvement survive in an independent simulator? \textbf{RQ3:} Which components contribute? \textbf{RQ4:} How accurate is CCPE compared with standard estimators?
+
+\subsection{Setup}\label{sec:setup}
+\textbf{Datasets.} We use the Beauty category of the Amazon review dataset~\cite{mcauley2015amazon} (\BeautyUsers{} users, \BeautyItems{} items, \BeautyInter{} interactions, density \BeautyDensity\%) and MovieLens-1M~\cite{harper2015movielens} (\MovieLensUsers{} users, \MovieLensItems{} items, \MovieLensInter{} interactions, density \MovieLensDensity\%). Following~\cite{kang2018sasrec}, we treat all ratings as implicit feedback, remove duplicate user--item pairs, apply 5-core filtering, and order each user's interactions by time. We use $K=20$ interest factors from $k$-means on 64-dimensional truncated-SVD item embeddings.
+
+\textbf{Baselines.} Pop; BPR-MF; LightGCN~\cite{he2020lightgcn}; SASRec~\cite{kang2018sasrec}; SASRec+MMR, a classic diversity re-ranker (maximal marginal relevance, $\lambda=0.7$) applied to SASRec's top 100; and RL-Engage, a DRN-style~\cite{zheng2018drn} RL re-ranker with the same architecture and training as PARL but an engagement-only reward ($\alpha=\beta=\delta=\gamma=0$). SASRec+MMR tests whether simple diversification achieves the same effect; RL-Engage isolates the contribution of the reward design. \todo{Optional: add P5 or Multi-FR from their official code if compute allows; otherwise delete this note.}
+
+\textbf{Accuracy protocol.} We use leave-one-out splitting: each user's last item is the test target, the second-to-last is for validation and early stopping, and the rest is training data. Every method ranks \emph{all} items the user has not interacted with, avoiding the biases of sampled metrics~\cite{krichene2020sampled}. Re-ranking methods are scored on the slate they output. With one held-out item, Recall@10 equals hit rate@10.
+
+\textbf{Simulation protocol.} Long-term metrics are computed over $T=100$ steps with slates of $L=10$ on $M=1000$ users from the reporting population, which is disjoint from the users used for training episodes and for selection. Items are shown to a user at most once per episode. All methods face identical random number streams.
+
+\textbf{External simulator.} To test whether results depend on the world model, we evaluate every policy in an independent simulator modeled on~\cite{chaney2018confounding}. Users hold a preference vector $\theta_u$ in a separate 32-dimensional item space, initialized from their history; the utility of item $i$ is $5\,\theta_u^\top v'_i$; users choose from the slate by a multinomial logit with a no-engagement option of utility $2$; satisfaction is $\sigma(\text{utility}-2)$; and preferences drift toward consumed items, $\theta_u \leftarrow \mathrm{normalize}(0.95\,\theta_u + 0.05\,v'_i)$. It has no learned components and no fatigue, so it gives diversity no built-in advantage.
+
+\textbf{CCPE validation.} In the external simulator, a logging policy $\pi_0$ ($\epsilon$-mixed softmax over SASRec's top 100, $\epsilon=0.1$) recommends single items to 1000 users for five rounds. We estimate the click rate of 17 target policies (the first item chosen by each method, five softmax policies of different temperature, and the uniform policy) with IPS, the direct method, and CCPE, and compare each with the exact simulator value.
+
+All neural methods use the hyperparameters in Table~\ref{tab:hparams}; results are mean $\pm$ standard deviation over \BeautySeeds{} seeds, and we test differences with paired $t$-tests across seeds.
+
+\gentable{main_beauty}
+\gentable{main_ml-1m}
+
+\subsection{RQ1--RQ2: Accuracy and Long-Term Health}
+Tables~\ref{tab:main_beauty}--\ref{tab:main_ml-1m} report accuracy and sandbox results. \todo{Describe accuracy honestly using the macros: on Beauty, \cares{} changes Recall@10 by \BeautyRecallChange\% relative to the best baseline (\BeautyRecallBest).} \todo{Describe sandbox long-term results: interest entropy \BeautyEntropyChange\% vs.\ \BeautyEntropyBest, ECI \BeautyECIChange\%, LTS \BeautyLTSChange\%, APR \BeautyAPRChange\%. Compare specifically with SASRec+MMR: if MMR achieves similar diversity, say so and explain what \cares{} adds.}
+
+\gentable{external_beauty}
+\gentable{external_ml-1m}
+
+Tables~\ref{tab:ext_beauty}--\ref{tab:ext_ml-1m} repeat the long-term evaluation in the independent simulator. \todo{Report whether the advantage holds: on Beauty, entropy \BeautyExtEntropyChange\% and APR \BeautyExtAPRChange\% vs.\ the best baseline. If the gains shrink or vanish, state it plainly; that is a finding about simulator dependence, and reviewers will trust the rest of the paper more for it.}
+
+\genfig{apr_time_beauty}{Running APR over the simulation horizon on Amazon Beauty (world-model sandbox).}{fig:apr_time}
+
+\todo{One or two sentences on Fig.~\ref{fig:apr_time}: does APR decline over time for the baselines, and does \cares{} sustain it?}
+
+\subsection{RQ3: Ablation and Pareto Selection}
+\gentable{ablation_beauty}
+
+Table~\ref{tab:abl_beauty} removes one component at a time. ``w/o causal model'' trains PARL in a world model whose interests do not change ($\eta=0$ in~\eqref{eq:trans}), then evaluates it in the full sandbox; ``w/o Pareto selection'' uses the default weights; ``w/o sandbox audit'' skips the audit-and-fine-tune step. \todo{Describe which components matter most. If a variant is identical to the full model (e.g.\ the audit passed immediately, or Pareto selection chose the default weights), say so rather than claiming a contribution.}
+
+\genfig{pareto_beauty}{Validation-set trade-off between engagement (CTR) and interest entropy for the 12 PARL weightings on Amazon Beauty. Blue: Pareto set; star: selected operating point.}{fig:pareto}
+
+\todo{One or two sentences on Fig.~\ref{fig:pareto}: how steep is the engagement--diversity trade-off?}
+
+\subsection{RQ4: Off-Policy Evaluation}
+\gentable{ccpe_beauty}
+
+Table~\ref{tab:ccpe_beauty} compares estimators against simulator ground truth. \todo{Report correlations: CCPE $r=\BeautyCCPEr$, IPS $r=\BeautyIPSr$, direct method $r=\BeautyDMr$. Do not claim CCPE is better unless the table shows it.}
+
+\gentable{hyperparams}
+
+% ---------------------------------------------------------------------
+\section{Discussion and Conclusion}
+% ---------------------------------------------------------------------
+\subsection{Threats to Validity}\label{sec:threats}
+\textbf{Simulator dependence.} Sandbox metrics are computed with the world model in which PARL was trained, and the fatigue mechanism favors variety by assumption. The external simulator mitigates this but is itself a stylized model; neither replaces an online study.
+\textbf{Causal identification.} The influence graph $A$ is identified only if, given $\hat{u}_t$, consumption is unconfounded with subsequent choices. Logged data violate this when the logging recommender's exposure drives both, so $A$ may partly reflect the original platform's policy rather than user psychology.
+\textbf{Proxy categories.} Interest factors are clusters of collaborative-filtering embeddings, not human-defined genres, so entropy and APR measure diversity in that space.
+\textbf{Off-policy validation.} CCPE is validated in a simulator with known propensities; real logs require estimated propensities, which adds error.
+\textbf{Scope.} Two offline datasets and a single slate size; results may differ in other domains.
+
+\subsection{Ethical Considerations}
+The sandbox can mitigate harm only to the extent that the simulated population is diverse and accurate, and biases in logged data carry into the world model. Optimizing APR aggressively risks paternalism, overriding genuine preferences in the name of diversity; the audit therefore constrains health metrics rather than maximizing them without limit.
+
+\subsection{Future Work}
+Planned work includes an online or user-study validation, richer causal discovery for $\mathcal{G}$, LLM-based content representations for interest factors, and a stabilized long-term memory in the user state to reduce sensitivity to short-term behavioral noise.
+
+\subsection{Conclusion}
+\cares{} combines a causal user world model, multi-objective RL, Pareto selection, and a pre-deployment population audit to optimize recommendation for long-term interest health, and evaluates the result in an independent simulator to check that gains are not artifacts of its own model. \todo{Final sentence summarizing the actual findings once results are in.}
+
+\section*{Data and Code Availability}
+Both datasets are public~\cite{mcauley2015amazon,harper2015movielens}. The complete pipeline, which reproduces every table and figure, is available at \todo{public GitHub link}.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

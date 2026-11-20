@@ -1,0 +1,11 @@
+cares_out/
+data/
+__pycache__/
+*.aux
+*.log
+*.bbl
+*.blg
+.venv/
+kaggle_data/
+kaggle_kernel/
+cares_out_smoke/
