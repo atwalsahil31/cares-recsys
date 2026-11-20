@@ -985,14 +985,24 @@ class WMEnsemble:
         self.train, self.holdout, self.d = train, holdout, d
 
     @torch.no_grad()
-    def unc(self, st, slate, item, clicked):
+    def unc(self, st, slate, item, clicked, mode="both"):
         P = torch.stack([torch.sigmoid(m.eng_logit(st.uhat, slate)) for m in self.train])
+        u = P.std(0).mean(1)
+        if mode == "eng":            # reward/engagement uncertainty only (DORL-style)
+            return u
         c = self.d.cats_t[item]
         S = torch.stack([m.step(st.uhat, c) for m in self.train])
-        return P.std(0).mean(1) + S.std(0).sum(1) * clicked.float()
+        return u + S.std(0).sum(1) * clicked.float()
 
 
-def train_parl(sas, wm, d, cfg, w, path, static=False, iters=None, init=None, ens=None, lam_u=0.0):
+def slate_cat_entropy(d, slate):
+    cnt = F.one_hot(d.cats_t[slate], d.K).float().sum(1)
+    p = cnt / cnt.sum(1, keepdim=True)
+    return -(p * torch.log(p.clamp(min=1e-12))).sum(1)
+
+
+def train_parl(sas, wm, d, cfg, w, path, static=False, iters=None, init=None, ens=None, lam_u=0.0,
+               pen_mode="both", lam_e=0.0):
     net = PARLNet().to(DEV)
     if init is not None:
         net.load_state_dict(init.state_dict())
@@ -1009,7 +1019,10 @@ def train_parl(sas, wm, d, cfg, w, path, static=False, iters=None, init=None, en
         gen = torch.Generator(device=DEV); gen.manual_seed(int(np.random.randint(1 << 30)))
         simwm = ens.train[np.random.randint(len(ens.train))] if ens is not None else wm
         sim = WMSim(d, cfg, simwm, st.uhat.clone(), gen, static=static)
-        pen = (lambda s_, sl, it_, ck: lam_u * ens.unc(s_, sl, it_, ck)) if (ens is not None and lam_u > 0) else None
+        pen = None
+        if ens is not None and (lam_u > 0 or lam_e > 0):
+            # penalty = lam_u * ensemble disagreement - lam_e * slate category entropy (the entropy term is DORL's P_E)
+            pen = lambda s_, sl, it_, ck: lam_u * ens.unc(s_, sl, it_, ck, pen_mode) - lam_e * slate_cat_entropy(d, sl)
         m = rollout(pol, sim, st, d, cfg, cfg.parl_horizon, w=w, sample=True, train=True, pen=pen)
         r = m["_r"]
         G = torch.flip(torch.cumsum(torch.flip(r * disc[:, None], [0]), 0), [0]) / disc[:, None]
@@ -1079,10 +1092,10 @@ def pareto_select(sas, wm, d, cfg, mdir, rdir):
     return out["selected"]
 
 
-def audited(sas, wm, d, cfg, w, path, ref, static=False, audit=True, ens=None, lam_u=0.0):
+def audited(sas, wm, d, cfg, w, path, ref, static=False, audit=True, ens=None, lam_u=0.0, pen_mode="both", lam_e=0.0):
     """Train PARL with weights w; if audit, fine-tune with larger (alpha, delta) until it does not
     degrade Entropy, APR, or ECI relative to the reference policy on the validation population."""
-    net = train_parl(sas, wm, d, cfg, w, path, static=static, ens=ens, lam_u=lam_u)
+    net = train_parl(sas, wm, d, cfg, w, path, static=static, ens=ens, lam_u=lam_u, pen_mode=pen_mode, lam_e=lam_e)
     info = {"weights": list(w), "audit_rounds": 0, "audit_passed": None}
     if not audit:
         return net, info
@@ -1100,7 +1113,7 @@ def audited(sas, wm, d, cfg, w, path, ref, static=False, audit=True, ens=None, l
         fpath = path.replace(".pt", f"_audit{r + 1}.pt")
         net = (train_parl(sas, wm, d, cfg, w, fpath) if os.path.exists(fpath) else
                train_parl(sas, wm, d, cfg, w, fpath, static=static, iters=max(1, cfg.parl_iters // 3), init=net,
-                          ens=ens, lam_u=lam_u))
+                          ens=ens, lam_u=lam_u, pen_mode=pen_mode, lam_e=lam_e))
     return net, info
 
 
@@ -1480,6 +1493,34 @@ def run_seed(cfg, d, seed):
         net, inf = audited(sas, wm, d, cfg, wsel, os.path.join(mdir, f"parl_caresp_l{lam_sel:g}.pt"), ref, ens=ens, lam_u=lam_sel)
         info["CARES-P"] = inf
         policies["CARES-P"] = PARL(net, sas, wm, d, cfg)
+    # ablation: same as CARES-P but the penalty covers engagement uncertainty only (no interest-state term)
+    if lam_sel > 0:
+        net, _ = audited(sas, wm, d, cfg, wsel, os.path.join(mdir, f"parl_caresp_eng_l{lam_sel:g}.pt"), ref,
+                         ens=ens, lam_u=lam_sel, pen_mode="eng")
+        policies["CARES-P (eng. penalty only)"] = PARL(net, sas, wm, d, cfg)
+    # DORL-style baseline (re-implementation of Gao et al., SIGIR 2023): engagement-only reward, ensemble
+    # engagement-uncertainty penalty P_U and slate-entropy term P_E; (lam_u, lam_e) chosen with the same held-out-member
+    # rule as CARES-P (DORL itself tuned on its evaluation environments)
+    dpath = os.path.join(rdir, "dorl.json")
+    DJ = jload(dpath, {})
+    if "selected" not in DJ:
+        vusers = np.arange(d.U)[:: max(1, d.U // 3000)]
+        ref_vr, _ = eval_scores(lambda uu, hist: sas.score(pad_left(hist, cfg.maxlen)), d, vusers, "val")
+        pts = []
+        for lu, le in [(2.0, 0.05), (5.0, 0.05), (5.0, 0.2), (15.0, 0.2)]:
+            log(f"[seed {seed}] DORL-style candidate lambda_u={lu} lambda_e={le}")
+            net = train_parl(sas, wm, d, cfg, [0, 0, 0, 0], os.path.join(mdir, f"parl_dorl_{lu:g}_{le:g}.pt"),
+                             ens=ens, lam_u=lu, pen_mode="eng", lam_e=le)
+            pol = PARL(net, sas, wm, d, cfg)
+            vr, _ = slate_accuracy(pol, d, cfg, vusers, split="val")
+            m = sim_eval(pol, "wm", vpop, d, cfg, ens.holdout, seed=0)
+            pts.append({"lambda_u": lu, "lambda_e": le, "ValRecall": vr, **{x: m[x] for x in ["Entropy", "LTS", "APR", "ECI"]}})
+        i = health_select(pts, ref_vr, cfg)
+        DJ = {"points": pts, "selected": [pts[i]["lambda_u"], pts[i]["lambda_e"]]}
+        jdump(DJ, dpath)
+    lu, le = DJ["selected"]
+    policies["DORL-style"] = PARL(train_parl(sas, wm, d, cfg, [0, 0, 0, 0], os.path.join(mdir, f"parl_dorl_{lu:g}_{le:g}.pt"),
+                                             ens=ens, lam_u=lu, pen_mode="eng", lam_e=le), sas, wm, d, cfg)
     save()
 
     # diversity re-rankers with knobs chosen by the CARES selection rule (first seed), and SlateQ
@@ -1546,10 +1587,14 @@ def run_seed(cfg, d, seed):
 # =============================================================================
 # Analysis: tables, figures, significance, macros
 # =============================================================================
-MAIN = ["Pop", "BPR-MF", "LightGCN", "SASRec", "SASRec+MMR", "SASRec+DPP", "SASRec+Calib", "RL-Engage", "SlateQ", "CARES", "CARES-P"]
+MAIN = ["Pop", "BPR-MF", "LightGCN", "SASRec", "SASRec+MMR", "SASRec+DPP", "SASRec+Calib", "RL-Engage", "SlateQ",
+        "DORL-style", "CARES", "CARES-P"]
 ABL = ["CARES", "w/o causal model", "w/o diversity reward", "w/o resilience reward",
-       "w/o Pareto selection", "w/o sandbox audit"]
+       "w/o Pareto selection", "w/o sandbox audit", "CARES-P (eng. penalty only)"]
 LT = [("CTR", 1), ("Entropy", 1), ("ECI", -1), ("LTS", 1), ("APR", 1)]
+# "ECI" (decline of across-user interest variance) is reported as homogenization (Chaney et al. 2018; Anwar et al. 2024);
+# within-user diversity = interest entropy, across-user = homogenization
+DISP = {"ECI": "Homog.", "Entropy": "Entropy (within-user)"}
 DSNAME = {"beauty": "Amazon Beauty", "ml-1m": "MovieLens-1M", "kuairec": "KuaiRec", "synthetic": "Synthetic"}
 DSMAC = {"beauty": "Beauty", "ml-1m": "MovieLens", "kuairec": "KuaiRec", "synthetic": "Synthetic"}
 
@@ -1634,15 +1679,15 @@ def analyze(cfg):
                        f"\\newcommand{{\\{mac}Density}}{{{100 * nN / (nU * nI):.3f}}}"]
         sig = f"mean $\\pm$ std over {n} seeds; $^{{\\dagger}}$: differs from \\cares{{}} (paired $t$-test, $p<0.05$)."
         main_cols = [("Recall@10", "Recall@10", 1, 4), ("NDCG@10", "NDCG@10", 1, 4)] + \
-                    [(f"wm.{k}", k, s, 3) for k, s in LT]
+                    [(f"wm.{k}", DISP.get(k, k), s, 3) for k, s in LT]
         T = os.path.join(gdir, "tables")
         open(os.path.join(T, f"main_{ds}.tex"), "w").write(latex_table(
             runs, MAIN, main_cols, f"Accuracy and world-model sandbox results on {nm} ({sig})", f"tab:main_{ds}"))
         open(os.path.join(T, f"external_{ds}.tex"), "w").write(latex_table(
-            runs, MAIN, [(f"ext.{k}", k, s, 3) for k, s in LT],
+            runs, MAIN, [(f"ext.{k}", DISP.get(k, k), s, 3) for k, s in LT],
             f"Long-term results in the independent external simulator on {nm} ({sig})", f"tab:ext_{ds}"))
         open(os.path.join(T, f"ablation_{ds}.tex"), "w").write(latex_table(
-            runs, ABL, [(f"wm.{k}", k, s, 3) for k, s in LT] + [(f"ext.{k}", "Ext. " + k, s, 3) for k, s in LT[1:2] + LT[4:5]],
+            runs, ABL, [(f"wm.{k}", DISP.get(k, k), s, 3) for k, s in LT] + [(f"ext.{k}", "Ext. " + k, s, 3) for k, s in LT[1:2] + LT[4:5]],
             f"Ablation on {nm} (sandbox; last two columns: external simulator; {sig})", f"tab:abl_{ds}"))
         # CCPE
         cc = [R["ccpe"]["summary"] for R in runs if "ccpe" in R]
