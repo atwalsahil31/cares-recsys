@@ -13,6 +13,7 @@ ap.add_argument("--user", required=True)
 ap.add_argument("--slug", required=True)
 ap.add_argument("--cpu", action="store_true", help="CPU kernel (no GPU quota)")
 ap.add_argument("--attach", action="append", default=[], help="extra dataset to attach (e.g. previous outputs)")
+ap.add_argument("--kernel-source", action="append", default=[], help="attach another kernel's output (resume)")
 ap.add_argument("args", nargs=argparse.REMAINDER)
 a = ap.parse_args()
 args = [x for x in a.args if x != "--"]
@@ -30,6 +31,6 @@ head = (f"import sys, glob, shutil, os\nsys.argv = ['cares.py'] + {args!r}\n"
 open(os.path.join(out, "cares_run.py"), "w", encoding="utf-8").write(head + src)
 meta = {"id": f"{a.user}/{a.slug}", "title": a.slug, "code_file": "cares_run.py", "language": "python",
         "kernel_type": "script", "is_private": True, "enable_gpu": not a.cpu, "enable_internet": True,
-        "dataset_sources": [f"{a.user}/cares-recsys-data"] + a.attach, "competition_sources": [], "kernel_sources": []}
+        "dataset_sources": [f"{a.user}/cares-recsys-data"] + a.attach, "competition_sources": [], "kernel_sources": a.kernel_source}
 json.dump(meta, open(os.path.join(out, "kernel-metadata.json"), "w"), indent=2)
 print(f"kernel {meta['id']} gpu={meta['enable_gpu']} args={args}")

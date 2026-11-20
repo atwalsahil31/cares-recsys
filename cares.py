@@ -58,7 +58,8 @@ class Cfg:
     blocks: int = 2
     heads: int = 1
     dropout: float = 0.5
-    sas_epochs: int = 200
+    sas_epochs: int = 400
+    sas_loss: str = "ce"        # ce = full-softmax cross-entropy (Klenitskiy & Vasilev 2023); bce = original SASRec
     sas_lr: float = 1e-3
     sas_batch: int = 128
     # BPR-MF / LightGCN
@@ -69,7 +70,7 @@ class Cfg:
     bpr_lr: float = 1e-3
     l2: float = 1e-4
     eval_every: int = 10
-    patience: int = 3
+    patience: int = 5
     # world model
     eta: float = 0.3
     wm_epochs: int = 10
@@ -96,7 +97,7 @@ class Cfg:
     ent_coef: float = 0.01
     default_w: str = "0.5,0.5,0.5,0.5"   # alpha(div), beta(lt), delta(res), gamma(aversion)
     n_pareto: int = 12
-    acc_tol: float = 0.95
+    acc_tol: float = 0.90           # Pareto guardrail: val Recall@10 >= acc_tol x SASRec val Recall@10
     audit_rounds: int = 2
     mmr_lambda: float = 0.7
     # CCPE
@@ -404,10 +405,15 @@ def train_sasrec(d, cfg, path):
             pos = pad_left([d.train[u][1:] for u in uu], cfg.maxlen)
             neg = torch.randint(1, d.I + 1, pos.shape, device=DEV)
             h = m.seq_repr(seq)
-            pl = (h * m.item(pos)).sum(-1); nl = (h * m.item(neg)).sum(-1)
             msk = pos > 0
-            loss = (F.binary_cross_entropy_with_logits(pl[msk], torch.ones_like(pl[msk])) +
-                    F.binary_cross_entropy_with_logits(nl[msk], torch.zeros_like(nl[msk])))
+            if cfg.sas_loss == "ce":
+                logits = h[msk] @ m.item.weight.T
+                logits[:, 0] = -1e9                     # padding id is never a target
+                loss = F.cross_entropy(logits, pos[msk])
+            else:
+                pl = (h * m.item(pos)).sum(-1); nl = (h * m.item(neg)).sum(-1)
+                loss = (F.binary_cross_entropy_with_logits(pl[msk], torch.ones_like(pl[msk])) +
+                        F.binary_cross_entropy_with_logits(nl[msk], torch.zeros_like(nl[msk])))
             opt.zero_grad(); loss.backward(); opt.step()
         if ep % cfg.eval_every == 0:
             m.eval(); hr, nd = eval_scores(sfn, d, eval_users, "val")
@@ -766,15 +772,15 @@ def sim_eval(policy, kind, users, d, cfg, wm, seed, T=None, static=False):
     return m
 
 
-def slate_accuracy(policy, d, cfg, users, bs=512):
+def slate_accuracy(policy, d, cfg, users, bs=512, split="test"):
     hits, ndcgs = [], []
     for b in range(0, len(users), bs):
         uu = users[b:b + bs]
-        hist = [np.concatenate([d.train[u], [d.val[u]]]) for u in uu]
+        hist = [np.concatenate([d.train[u], [d.val[u]]]) if split == "test" else d.train[u] for u in uu]
         st = State(d, cfg, uu, hist)
         with torch.no_grad():
             slate, _, _ = policy.act(st, sample=False)
-        tgt = torch.tensor(d.test[uu], device=DEV)
+        tgt = torch.tensor((d.test if split == "test" else d.val)[uu], device=DEV)
         eq = slate == tgt[:, None]
         hit = eq.any(1).float()
         pos = eq.float().argmax(1).float()
@@ -835,6 +841,8 @@ def pareto_select(sas, wm, d, cfg, mdir, rdir):
         if w not in ws:
             ws.append(w)
     vpop = d.pop_val[: cfg.n_sim_users]
+    vusers = np.arange(d.U)[:: max(1, d.U // 3000)]
+    ref_vr, _ = eval_scores(lambda uu, hist: sas.score(pad_left(hist, cfg.maxlen)), d, vusers, "val")
     pts = (res or {}).get("points", [])
     done = {tuple(p["w"]) for p in pts}
     for k, w in enumerate(ws):
@@ -842,20 +850,27 @@ def pareto_select(sas, wm, d, cfg, mdir, rdir):
             continue
         log(f"  Pareto candidate {k + 1}/{len(ws)} w={w}")
         net = train_parl(sas, wm, d, cfg, w, os.path.join(mdir, f"parl_pareto_{k}.pt"))
-        m = sim_eval(PARL(net, sas, wm, d, cfg), "wm", vpop, d, cfg, wm, seed=0)
-        pts.append({"w": w, **{k2: m[k2] for k2 in ["CTR", "Entropy", "LTS", "APR", "ECI"]}})
-        jdump({"points": pts}, path)
-    obj = np.array([[p["CTR"], p["Entropy"], p["LTS"], p["APR"]] for p in pts])
+        pol = PARL(net, sas, wm, d, cfg)
+        m = sim_eval(pol, "wm", vpop, d, cfg, wm, seed=0)
+        vr, _ = slate_accuracy(pol, d, cfg, vusers, split="val")
+        pts.append({"w": w, "ValRecall": vr, **{k2: m[k2] for k2 in ["CTR", "Entropy", "LTS", "APR", "ECI"]}})
+        jdump({"points": pts, "sasrec_val_recall": ref_vr}, path)
+    # objectives: real held-out accuracy (logged validation item) + simulated long-term health.
+    # Simulated CTR is not used as the accuracy guardrail: the learned engagement model is too flat to rank items.
+    obj = np.array([[p["ValRecall"], p["Entropy"], p["LTS"], p["APR"]] for p in pts])
     front = pareto_mask(obj)
     fi = np.where(front)[0]
-    ok = fi[obj[fi, 0] >= cfg.acc_tol * obj[fi, 0].max()]
+    ok = fi[obj[fi, 0] >= cfg.acc_tol * ref_vr]
+    if len(ok) == 0:                       # nothing within tolerance: take the most accurate front point
+        ok = fi[[int(obj[fi, 0].argmax())]]
     rest = obj[ok][:, 1:]
     norm = (rest - obj[fi][:, 1:].min(0)) / (np.ptp(obj[fi][:, 1:], axis=0) + 1e-9)
     sel = int(ok[norm.mean(1).argmax()])
     for i, p in enumerate(pts):
         p["pareto"] = bool(front[i])
     out = {"points": pts, "selected": pts[sel]["w"], "selected_index": sel,
-           "rule": f"Pareto points with CTR >= {cfg.acc_tol} x max CTR on the front; maximize mean min-max-normalized (Entropy, LTS, APR)"}
+           "sasrec_val_recall": ref_vr,
+           "rule": f"Pareto points with val Recall@10 >= {cfg.acc_tol} x SASRec val Recall@10; maximize mean min-max-normalized (Entropy, LTS, APR)"}
     jdump(out, path)
     log(f"  Pareto selection: {out['selected']} ({front.sum()} non-dominated of {len(pts)})")
     return out["selected"]
