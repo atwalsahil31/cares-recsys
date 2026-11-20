@@ -104,6 +104,9 @@ class Cfg:
     ccpe_eps: float = 0.1
     ccpe_tau: float = 1.0
     ccpe_rounds: int = 5
+    # CARES-P: ensemble world model with an uncertainty penalty (member wm_ensemble-1 is held out for selection)
+    wm_ensemble: int = 5
+    pess_grid: str = "2,5,15"
 
     def apply_quick(self):
         self.quick = True
@@ -179,6 +182,14 @@ def load_raw(cfg):
             p = os.path.join(cfg.data_dir, "ratings_Beauty.csv")
             urllib.request.urlretrieve(URLS["beauty"], p)
         return pd.read_csv(p, names=["user", "item", "rating", "ts"])
+    if cfg.dataset == "kuairec":
+        # KuaiRec (Gao et al., CIKM 2022). Training logs = big_matrix; a play counts as an interaction when
+        # watch_ratio >= 2 (a common positive threshold for KuaiRec). small_matrix (fully observed) is used only for
+        # the real-counterfactual evaluation (real_cf_eval).
+        p = find_file("big_matrix.csv", roots)
+        df = pd.read_csv(p, usecols=["user_id", "video_id", "timestamp", "watch_ratio"]).dropna()
+        df = df[df.watch_ratio >= 2.0]
+        return df.rename(columns={"user_id": "user", "video_id": "item", "watch_ratio": "rating", "timestamp": "ts"})
     if cfg.dataset == "synthetic":
         return synthetic(cfg)
     raise ValueError(cfg.dataset)
@@ -225,8 +236,9 @@ def prepare(cfg):
     df = load_raw(cfg)
     df = df.drop_duplicates(["user", "item"], keep="first")
     df = kcore(df, cfg.kcore)
-    df["uid"] = df.user.astype("category").cat.codes
-    df["iid"] = df.item.astype("category").cat.codes + 1   # 0 = padding
+    ucat, icat = df.user.astype("category"), df.item.astype("category")
+    df["uid"] = ucat.cat.codes
+    df["iid"] = icat.cat.codes + 1   # 0 = padding
     df = df.sort_values(["uid", "ts"], kind="stable")
     U, I = df.uid.max() + 1, df.iid.max()
     seqs = [g.values for _, g in df.groupby("uid").iid]
@@ -258,7 +270,8 @@ def prepare(cfg):
     np.savez_compressed(path if path.endswith(".npz") else path,
                         seq_lens=np.array([len(s) for s in seqs]), seq_flat=np.concatenate(seqs),
                         V=V, Vext=Vext, cats=cats, pop=pop,
-                        pop_train=perm[:a], pop_val=perm[a:b], pop_test=perm[b:])
+                        pop_train=perm[:a], pop_val=perm[a:b], pop_test=perm[b:],
+                        raw_users=np.asarray(ucat.cat.categories), raw_items=np.asarray(icat.cat.categories))
     return load_prepared(path)
 
 
@@ -497,7 +510,9 @@ class WorldModel(nn.Module):
         return self.eng(x).squeeze(-1)
 
 
-def train_world_model(d, cfg, path):
+def train_world_model(d, cfg, path, seed=None, boot=False):
+    if seed is not None:
+        set_seed(seed)
     wm = WorldModel(d, cfg).to(DEV)
     if os.path.exists(path):
         wm.load_state_dict(torch.load(path, map_location=DEV)); wm.eval(); return wm
@@ -513,6 +528,9 @@ def train_world_model(d, cfg, path):
     T = lambda a, dt=torch.float32: torch.tensor(np.concatenate(a), dtype=dt, device=DEV)
     ub, ct, cn, ua, ip = T(ub), T(ct, torch.long), T(cn, torch.long), T(ua), T(ip, torch.long)
     n = len(ct)
+    if boot:   # bootstrap resample of training transitions (ensemble members)
+        sel = torch.randint(0, n, (n,), device=DEV)
+        ub, ct, cn, ua, ip = ub[sel], ct[sel], cn[sel], ua[sel], ip[sel]
     opt = torch.optim.Adam(wm.parameters(), lr=1e-3)
     offdiag = 1 - torch.eye(d.K, device=DEV)
     for ep in range(cfg.wm_epochs):
@@ -545,6 +563,8 @@ class State:
         self.uhat = torch.tensor(np.vstack([ema_states(d.cats[h], d.K, cfg.eta)[-1] if len(h) else
                                             np.full(d.K, 1.0 / d.K) for h in hists]),
                                  dtype=torch.float32, device=DEV)
+        self.hist_cat = torch.tensor(np.vstack([np.bincount(d.cats[h], minlength=d.K) for h in hists]),
+                                     dtype=torch.float32, device=DEV)
         self.eta, self.K = cfg.eta, d.K
 
     def update(self, slate, clicked, item, cats):
@@ -554,6 +574,7 @@ class State:
         self.hist = torch.where(clicked[:, None], new, self.hist)
         oh = F.one_hot(cats[item], self.K).float()
         self.uhat = torch.where(clicked[:, None], (1 - self.eta) * self.uhat + self.eta * oh, self.uhat)
+        self.hist_cat = self.hist_cat + oh * clicked[:, None].float()
 
 
 class WMSim:
@@ -634,8 +655,9 @@ class TopK:
 
 
 class MMR:
-    def __init__(self, sas, d, cfg):
+    def __init__(self, sas, d, cfg, lam=None):
         self.sas, self.d, self.cfg = sas, d, cfg
+        self.lam = cfg.mmr_lambda if lam is None else lam
 
     @torch.no_grad()
     def act(self, st, sample=False):
@@ -647,13 +669,172 @@ class MMR:
         taken = torch.zeros(B, C, dtype=torch.bool, device=DEV)
         maxsim = torch.full((B, C), -1.0, device=DEV)
         out, ar = [], torch.arange(B, device=DEV)
-        lam = self.cfg.mmr_lambda
+        lam = self.lam
         for j in range(self.cfg.slate):
             obj = lam * rel - (1 - lam) * (maxsim if j else torch.zeros_like(maxsim))
             a = obj.masked_fill(taken, -1e9).argmax(1)
             taken[ar, a] = True; out.append(cand[ar, a])
             maxsim = torch.maximum(maxsim, (V * V[ar, a][:, None]).sum(-1))
         return torch.stack(out, 1), None, None
+
+
+def _candidates(sas, st, cfg):
+    """SASRec top-n_cand candidates and z-scored relevance (shared by all re-rankers)."""
+    s = sas.score(st.hist).masked_fill(st.seen, -1e9)
+    sc, cand = s.topk(cfg.n_cand, 1)
+    rel = (sc - sc.mean(1, keepdim=True)) / (sc.std(1, keepdim=True) + 1e-6)
+    return cand, rel
+
+
+class DPP:
+    """Determinantal point process re-ranking (fast greedy MAP, Chen et al. NeurIPS 2018) of SASRec candidates.
+    Kernel L_ij = q_i S_ij q_j with quality q_i = exp(alpha * rel_i), alpha = theta / (2 (1 - theta)), and
+    similarity S = (1 + V V^T) / 2 on the item embeddings. theta -> 1 recovers SASRec's ranking."""
+
+    def __init__(self, sas, d, cfg, theta):
+        self.sas, self.d, self.cfg, self.theta = sas, d, cfg, theta
+
+    @torch.no_grad()
+    def act(self, st, sample=False):
+        cand, rel = _candidates(self.sas, st, self.cfg)
+        B, C = cand.shape
+        alpha = self.theta / (2 * (1 - self.theta))
+        q = torch.exp((alpha * rel).clamp(max=30))
+        V = self.d.V_t[cand]
+        Lk = q[:, :, None] * (0.5 * (1 + V @ V.transpose(1, 2))) * q[:, None, :]
+        d2 = torch.diagonal(Lk, dim1=1, dim2=2).clone()
+        cis = torch.zeros(B, self.cfg.slate, C, device=DEV)
+        taken = torch.zeros(B, C, dtype=torch.bool, device=DEV)
+        ar, out = torch.arange(B, device=DEV), []
+        for j in range(self.cfg.slate):
+            i = torch.log(d2.clamp(min=1e-12)).masked_fill(taken, -1e9).argmax(1)
+            taken[ar, i] = True
+            out.append(cand[ar, i])
+            e = Lk[ar, i]
+            if j:
+                e = e - torch.einsum("bj,bjc->bc", cis[ar, :j, i], cis[:, :j])
+            e = e / torch.sqrt(d2[ar, i].clamp(min=1e-12))[:, None]
+            cis[:, j] = e
+            d2 = d2 - e ** 2
+        return torch.stack(out, 1), None, None
+
+
+class Calibrated:
+    """Calibrated recommendation (Steck, RecSys 2018): greedily maximize (1 - lam) * relevance - lam * KL(p || q~),
+    p = the user's category distribution in the history, q~ = (1 - a) q_slate + a p (a = 0.01)."""
+
+    def __init__(self, sas, d, cfg, lam):
+        self.sas, self.d, self.cfg, self.lam = sas, d, cfg, lam
+
+    @torch.no_grad()
+    def act(self, st, sample=False):
+        cand, rel = _candidates(self.sas, st, self.cfg)
+        B, C = cand.shape
+        K, a = self.d.K, 0.01
+        lo, hi = rel.min(1, keepdim=True).values, rel.max(1, keepdim=True).values
+        r01 = (rel - lo) / (hi - lo + 1e-6)
+        p = st.hist_cat.clamp(min=1e-6)
+        p = p / p.sum(1, keepdim=True)
+        oh = F.one_hot(self.d.cats_t[cand], K).float()
+        cnt = torch.zeros(B, K, device=DEV)
+        relsum = torch.zeros(B, device=DEV)
+        taken = torch.zeros(B, C, dtype=torch.bool, device=DEV)
+        ar, out = torch.arange(B, device=DEV), []
+        for j in range(self.cfg.slate):
+            qt = (1 - a) * (cnt[:, None, :] + oh) / (j + 1) + a * p[:, None, :]
+            kl = (p[:, None, :] * torch.log(p[:, None, :] / qt)).sum(-1)
+            obj = ((1 - self.lam) * (relsum[:, None] + r01) - self.lam * kl).masked_fill(taken, -1e9)
+            i = obj.argmax(1)
+            taken[ar, i] = True
+            out.append(cand[ar, i])
+            cnt = cnt + oh[ar, i]
+            relsum = relsum + r01[ar, i]
+        return torch.stack(out, 1), None, None
+
+
+class SlateQNet(nn.Module):
+    def __init__(self, nf=6):
+        super().__init__()
+        self.q = nn.Sequential(nn.Linear(nf, 64), nn.ReLU(), nn.Linear(64, 64), nn.ReLU(), nn.Linear(64, 1))
+
+    def forward(self, x):
+        return self.q(x).squeeze(-1)
+
+
+class SlateQ:
+    """SlateQ (Ie et al., IJCAI 2019): item-wise long-term values Q(s, i) learned by SARSA-style TD in the simulator
+    under a conditional-logit choice model; slate = top-L candidates by v(s, i) * Q(s, i) (the paper's greedy rule),
+    v = the world model's engagement probability. Reward = click only (long-term engagement, no health terms)."""
+
+    def __init__(self, net, sas, wm, d, cfg):
+        self.net, self.sas, self.wm, self.d, self.cfg = net, sas, wm, d, cfg
+        self._feat = PARL(None, sas, wm, d, cfg)
+
+    def scores(self, st):
+        cand, _, x = self._feat.features(st)
+        with torch.no_grad():
+            v = torch.sigmoid(self.wm.eng_logit(st.uhat, cand))
+        return cand, x, v
+
+    def act(self, st, sample=False):
+        cand, x, v = self.scores(st)
+        with torch.no_grad():
+            s = v * self.net(x)
+            if sample:
+                s = s + 0.1 * gumbel_like(s)
+            pos = s.topk(self.cfg.slate, 1).indices
+        return cand.gather(1, pos), None, None
+
+
+def gumbel_like(t):
+    return -torch.log(-torch.log(torch.rand_like(t).clamp(1e-9, 1 - 1e-9)))
+
+
+def train_slateq(sas, wm, d, cfg, path):
+    net = SlateQNet().to(DEV)
+    if os.path.exists(path):
+        net.load_state_dict(torch.load(path, map_location=DEV))
+        return net
+    tgt = copy.deepcopy(net)
+    pol = SlateQ(net, sas, wm, d, cfg)
+    opt = torch.optim.Adam(net.parameters(), lr=cfg.parl_lr)
+    for it in range(1, cfg.parl_iters + 1):
+        users = np.random.choice(d.pop_train, cfg.parl_batch, replace=len(d.pop_train) < cfg.parl_batch)
+        st = State(d, cfg, users, [d.train[u] for u in users])
+        gen = torch.Generator(device=DEV)
+        gen.manual_seed(int(np.random.randint(1 << 30)))
+        sim = WMSim(d, cfg, wm, st.uhat.clone(), gen)
+        cand, x, v = pol.scores(st)
+        loss, nclk = 0.0, 0
+        for t in range(cfg.parl_horizon):
+            with torch.no_grad():
+                pos = (v * net(x) + 0.1 * gumbel_like(v)).topk(cfg.slate, 1).indices
+            slate = cand.gather(1, pos)
+            clicked, item, _ = sim.respond(slate)
+            cpos = pos.gather(1, (slate == item[:, None]).float().argmax(1, keepdim=True)).squeeze(1)
+            xc = x[torch.arange(len(cpos), device=DEV), cpos]
+            st.update(slate, clicked, item, d.cats_t)
+            cand, x, v = pol.scores(st)
+            with torch.no_grad():
+                qn = tgt(x)
+                p2 = (v * qn).topk(cfg.slate, 1).indices
+                vv, qq = v.gather(1, p2), qn.gather(1, p2)
+                y = 1.0 + cfg.disc * (vv * qq).sum(1) / (vv.sum(1) + cfg.no_click_w)
+            if clicked.any():
+                loss = loss + F.mse_loss(net(xc[clicked]), y[clicked], reduction="sum")
+                nclk += int(clicked.sum())
+        if nclk:
+            opt.zero_grad()
+            (loss / nclk).backward()
+            nn.utils.clip_grad_norm_(net.parameters(), 5.0)
+            opt.step()
+        if it % 10 == 0:
+            tgt.load_state_dict(net.state_dict())
+        if it % max(1, cfg.parl_iters // 5) == 0:
+            log(f"    SlateQ it{it}/{cfg.parl_iters} TD-loss={float(loss) / max(1, nclk):.4f} "
+                f"clicks/step={nclk / cfg.parl_horizon / cfg.parl_batch:.3f}")
+    torch.save(net.state_dict(), path)
+    return net
 
 
 class PARLNet(nn.Module):
@@ -711,7 +892,7 @@ class PARL:
 # =============================================================================
 # Rollouts and metrics
 # =============================================================================
-def rollout(policy, sim, st, d, cfg, T, w=None, sample=False, train=False):
+def rollout(policy, sim, st, d, cfg, T, w=None, sample=False, train=False, pen=None):
     """Run T steps. Returns metrics; if train=True also per-step reward/logp/entropy tensors."""
     B, K, L = len(st.uids), d.K, cfg.slate
     lat0 = sim.latent().clone()
@@ -737,7 +918,10 @@ def rollout(policy, sim, st, d, cfg, T, w=None, sample=False, train=False):
         apr_t.append(r_res.mean().item())
         if train:
             a, b, dl, g = w
-            rews.append(clicked.float() + a * div + b * sat + dl * r_res - g * (~clicked).float())
+            rt = clicked.float() + a * div + b * sat + dl * r_res - g * (~clicked).float()
+            if pen is not None:
+                rt = rt - pen(st, slate, item, clicked)
+            rews.append(rt)
             logps.append(lp); ents.append(en)
         st.update(slate, clicked, item, d.cats_t)
     p = catcnt / catcnt.sum(1, keepdim=True).clamp(min=1)
@@ -791,7 +975,24 @@ def slate_accuracy(policy, d, cfg, users, bs=512, split="test"):
 # =============================================================================
 # PARL training, Pareto selection, sandbox audit
 # =============================================================================
-def train_parl(sas, wm, d, cfg, w, path, static=False, iters=None, init=None):
+class WMEnsemble:
+    """World-model ensemble for CARES-P. `train` members are used as training simulators (one sampled per update);
+    `holdout` is never trained against and serves as the selection simulator for the penalty strength. The
+    uncertainty u_t = std over members of the predicted engagement of the slate (mean over slate items) + std of the
+    predicted next interest state after the click (summed over categories), computed on the policy-visible state."""
+
+    def __init__(self, train, holdout, d):
+        self.train, self.holdout, self.d = train, holdout, d
+
+    @torch.no_grad()
+    def unc(self, st, slate, item, clicked):
+        P = torch.stack([torch.sigmoid(m.eng_logit(st.uhat, slate)) for m in self.train])
+        c = self.d.cats_t[item]
+        S = torch.stack([m.step(st.uhat, c) for m in self.train])
+        return P.std(0).mean(1) + S.std(0).sum(1) * clicked.float()
+
+
+def train_parl(sas, wm, d, cfg, w, path, static=False, iters=None, init=None, ens=None, lam_u=0.0):
     net = PARLNet().to(DEV)
     if init is not None:
         net.load_state_dict(init.state_dict())
@@ -806,8 +1007,10 @@ def train_parl(sas, wm, d, cfg, w, path, static=False, iters=None, init=None):
         hists = [d.train[u] for u in users]
         st = State(d, cfg, users, hists)
         gen = torch.Generator(device=DEV); gen.manual_seed(int(np.random.randint(1 << 30)))
-        sim = WMSim(d, cfg, wm, st.uhat.clone(), gen, static=static)
-        m = rollout(pol, sim, st, d, cfg, cfg.parl_horizon, w=w, sample=True, train=True)
+        simwm = ens.train[np.random.randint(len(ens.train))] if ens is not None else wm
+        sim = WMSim(d, cfg, simwm, st.uhat.clone(), gen, static=static)
+        pen = (lambda s_, sl, it_, ck: lam_u * ens.unc(s_, sl, it_, ck)) if (ens is not None and lam_u > 0) else None
+        m = rollout(pol, sim, st, d, cfg, cfg.parl_horizon, w=w, sample=True, train=True, pen=pen)
         r = m["_r"]
         G = torch.flip(torch.cumsum(torch.flip(r * disc[:, None], [0]), 0), [0]) / disc[:, None]
         adv = (G - G.mean(1, keepdim=True)) / (G.std(1, keepdim=True) + 1e-6)
@@ -876,10 +1079,10 @@ def pareto_select(sas, wm, d, cfg, mdir, rdir):
     return out["selected"]
 
 
-def audited(sas, wm, d, cfg, w, path, ref, static=False, audit=True):
+def audited(sas, wm, d, cfg, w, path, ref, static=False, audit=True, ens=None, lam_u=0.0):
     """Train PARL with weights w; if audit, fine-tune with larger (alpha, delta) until it does not
     degrade Entropy, APR, or ECI relative to the reference policy on the validation population."""
-    net = train_parl(sas, wm, d, cfg, w, path, static=static)
+    net = train_parl(sas, wm, d, cfg, w, path, static=static, ens=ens, lam_u=lam_u)
     info = {"weights": list(w), "audit_rounds": 0, "audit_passed": None}
     if not audit:
         return net, info
@@ -896,7 +1099,8 @@ def audited(sas, wm, d, cfg, w, path, ref, static=False, audit=True):
         log(f"    audit failed -> fine-tuning with w={w}")
         fpath = path.replace(".pt", f"_audit{r + 1}.pt")
         net = (train_parl(sas, wm, d, cfg, w, fpath) if os.path.exists(fpath) else
-               train_parl(sas, wm, d, cfg, w, fpath, static=static, iters=max(1, cfg.parl_iters // 3), init=net))
+               train_parl(sas, wm, d, cfg, w, fpath, static=static, iters=max(1, cfg.parl_iters // 3), init=net,
+                          ens=ens, lam_u=lam_u))
     return net, info
 
 
@@ -960,6 +1164,233 @@ def ccpe_validation(d, cfg, sas, wm, target_first, seed):
 # =============================================================================
 # One seed, end to end
 # =============================================================================
+# =============================================================================
+# Knob selection and trade-off sweeps for the diversity re-rankers
+# =============================================================================
+KNOBS = {"SASRec+MMR": [0.9, 0.7, 0.5, 0.3], "SASRec+DPP": [0.95, 0.9, 0.8, 0.6], "SASRec+Calib": [0.2, 0.4, 0.6, 0.8]}
+
+
+def make_reranker(name, sas, d, cfg, k):
+    return {"SASRec+MMR": MMR, "SASRec+DPP": DPP, "SASRec+Calib": Calibrated}[name](sas, d, cfg, k)
+
+
+def health_select(pts, ref_vr, cfg, key="ValRecall"):
+    """Same rule as CARES's Pareto step: among points with val Recall@10 >= acc_tol x SASRec, maximize the mean of
+    min-max-normalized (Entropy, LTS, APR) in the sandbox; if none qualifies, take the most accurate point."""
+    obj = np.array([[p[key], p["Entropy"], p["LTS"], p["APR"]] for p in pts])
+    ok = np.where(obj[:, 0] >= cfg.acc_tol * ref_vr)[0]
+    if len(ok) == 0:
+        return int(obj[:, 0].argmax())
+    rest = obj[:, 1:]
+    norm = (rest - rest.min(0)) / (np.ptp(rest, axis=0) + 1e-9)
+    return int(ok[norm[ok].mean(1).argmax()])
+
+
+def select_knobs(sas, wm, d, cfg, rdir):
+    """Pick each re-ranker's knob on validation users with the CARES selection rule (fair tuning budget)."""
+    path = os.path.join(rdir, "knobs.json")
+    res = jload(path, {})
+    if res.get("selected") and set(res["selected"]) == set(KNOBS):
+        return res["selected"]
+    vpop = d.pop_val[: cfg.n_sim_users]
+    vusers = np.arange(d.U)[:: max(1, d.U // 3000)]
+    ref_vr, _ = eval_scores(lambda uu, hist: sas.score(pad_left(hist, cfg.maxlen)), d, vusers, "val")
+    res = {"points": {}, "selected": {}, "sasrec_val_recall": ref_vr}
+    for name, ks in KNOBS.items():
+        pts = []
+        for k in ks:
+            pol = make_reranker(name, sas, d, cfg, k)
+            vr, _ = slate_accuracy(pol, d, cfg, vusers, split="val")
+            m = sim_eval(pol, "wm", vpop, d, cfg, wm, seed=0)
+            pts.append({"knob": k, "ValRecall": vr, **{x: m[x] for x in ["Entropy", "LTS", "APR", "ECI"]}})
+        res["points"][name] = pts
+        res["selected"][name] = pts[health_select(pts, ref_vr, cfg)]["knob"]
+        log(f"  knob for {name}: {res['selected'][name]}  ({[(p['knob'], round(p['ValRecall'], 4)) for p in pts]})")
+        jdump(res, path)
+    return res["selected"]
+
+
+def tradeoff_sweep(sas, wm, d, cfg, mdir, rdir):
+    """Test-set accuracy vs long-term health for every knob of every re-ranker and every CARES Pareto candidate."""
+    path = os.path.join(rdir, "sweep.json")
+    rows = jload(path, [])
+    done = {(r["method"], r["knob"]) for r in rows}
+    tpop = d.pop_test[: cfg.n_sim_users]
+    allu = np.arange(d.U)
+    jobs = [(n, k, (lambda n=n, k=k: make_reranker(n, sas, d, cfg, k))) for n, ks in KNOBS.items() for k in ks]
+    P = jload(os.path.join(rdir, "pareto.json"), {})
+    for i, p in enumerate(P.get("points", [])):
+        f = os.path.join(mdir, f"parl_pareto_{i}.pt")
+        if os.path.exists(f):
+            def mk(f=f):
+                net = PARLNet().to(DEV); net.load_state_dict(torch.load(f, map_location=DEV))
+                return PARL(net, sas, wm, d, cfg)
+            jobs.append(("CARES (Pareto candidate)", str(p["w"]), mk))
+    for name, k, mk in jobs:
+        if (name, k) in done:
+            continue
+        pol = mk()
+        hr, nd = slate_accuracy(pol, d, cfg, allu)
+        mw = sim_eval(pol, "wm", tpop, d, cfg, wm, 0)
+        me = sim_eval(pol, "ext", tpop, d, cfg, wm, 0)
+        rows.append({"method": name, "knob": k, "Recall@10": hr, "NDCG@10": nd,
+                     "wm": {x: v for x, v in mw.items() if not x.startswith("_")},
+                     "ext": {x: v for x, v in me.items() if not x.startswith("_")}})
+        jdump(rows, path)
+    log(f"  trade-off sweep: {len(rows)} points")
+    return rows
+
+
+# =============================================================================
+# KuaiRec: evaluation against fully observed (real counterfactual) feedback
+# =============================================================================
+def load_small_matrix(cfg, d):
+    """Map KuaiRec's fully observed small_matrix onto the prepared ids. Returns (users, W) where W[u_row, iid] =
+    true watch_ratio (NaN where the item is not in the small matrix)."""
+    p = find_file("small_matrix.csv", [cfg.data_dir, "/kaggle/input"])
+    pz = np.load(os.path.join(cfg.out, cfg.dataset, "prepared.npz"), allow_pickle=True)
+    u_of = {int(r): i for i, r in enumerate(pz["raw_users"])}
+    i_of = {int(r): i + 1 for i, r in enumerate(pz["raw_items"])}
+    sm = pd.read_csv(p, usecols=["user_id", "video_id", "watch_ratio"])
+    sm = sm[sm.user_id.isin(u_of) & sm.video_id.isin(i_of)]
+    users = np.array(sorted({u_of[u] for u in sm.user_id}))
+    row = {u: k for k, u in enumerate(users)}
+    W = np.full((len(users), d.I + 1), np.nan, dtype=np.float32)
+    W[[row[u_of[u]] for u in sm.user_id], [i_of[i] for i in sm.video_id]] = sm.watch_ratio.values
+    return users, W
+
+
+@torch.no_grad()
+def real_cf_eval(policies, sas, wm, d, cfg, thr=2.0):
+    """One-step evaluation on KuaiRec's small matrix, where every user's response to every item is observed.
+    Only small-matrix items can be recommended. Metrics: mean true watch ratio of the slate, share of slate items the
+    user truly likes (watch ratio >= thr), slate category entropy, and real novel engagement (share of slate items
+    outside the user's established interests that the user truly likes; a one-step, real-data analogue of APR).
+    Also: AUC of the world model's engagement predictor and of SASRec scores against the true labels."""
+    from sklearn.metrics import roc_auc_score
+    users, W = load_small_matrix(cfg, d)
+    Wt = torch.tensor(W, device=DEV)
+    avail = ~torch.isnan(Wt)
+    out = {"n_users": int(len(users)), "n_items": int(avail[0].sum().item()), "methods": {}}
+    for name, pol in policies.items():
+        acc = {"Watch": [], "Liked": [], "SlateEntropy": [], "NovelLiked": []}
+        for b in range(0, len(users), 256):
+            uu = users[b:b + 256]
+            st = State(d, cfg, uu, [d.train[u] for u in uu])
+            st.seen |= ~avail[b:b + 256]
+            slate, _, _ = pol.act(st, sample=False)
+            w = Wt[b:b + 256].gather(1, slate)
+            ok = ~torch.isnan(w)
+            w0 = torch.nan_to_num(w, 0.0)
+            c = d.cats_t[slate]
+            cnt = F.one_hot(c, d.K).float().sum(1)
+            pr = cnt / cnt.sum(1, keepdim=True)
+            novel = st.uhat.gather(1, c) <= 1.0 / d.K
+            acc["Watch"].append((w0.sum(1) / ok.sum(1).clamp(min=1)))
+            acc["Liked"].append(((w0 >= thr) & ok).float().mean(1))
+            acc["SlateEntropy"].append(-(pr * torch.log(pr.clamp(min=1e-12))).sum(1))
+            acc["NovelLiked"].append(((w0 >= thr) & ok & novel).float().mean(1))
+        out["methods"][name] = {k: torch.cat(v).mean().item() for k, v in acc.items()}
+        log(f"   KuaiRec real CF {name}: " + " ".join(f"{k}={v:.4f}" for k, v in out["methods"][name].items()))
+    # predictive validity of the engagement models on real counterfactual labels (subsample of all observed pairs)
+    rng = np.random.default_rng(0)
+    ys, s_wm, s_sas = [], [], []
+    for b in range(0, len(users), 256):
+        uu = users[b:b + 256]
+        st = State(d, cfg, uu, [d.train[u] for u in uu])
+        items = torch.nonzero(avail[b]).squeeze(1)
+        sel = torch.tensor(rng.choice(len(items), min(400, len(items)), replace=False), device=DEV)
+        items = items[sel].expand(len(uu), -1)
+        w = Wt[b:b + 256].gather(1, items).flatten()
+        keep = ~torch.isnan(w)
+        ys.append((w[keep] >= thr).cpu().numpy())
+        s_wm.append(wm.eng_logit(st.uhat, items).flatten()[keep].cpu().numpy())
+        s_sas.append(sas.score(st.hist).gather(1, items).flatten()[keep].cpu().numpy())
+    y = np.concatenate(ys)
+    out["auc"] = {"world_model": float(roc_auc_score(y, np.concatenate(s_wm))),
+                  "sasrec": float(roc_auc_score(y, np.concatenate(s_sas))), "positive_rate": float(y.mean())}
+    log(f"   KuaiRec engagement AUC: {out['auc']}")
+    return out
+
+
+# =============================================================================
+# Validity tests on real logs
+# =============================================================================
+@torch.no_grad()
+def wm_drift_validity(d, cfg, wm):
+    """Does the learned transition model predict how real interests move? For every user, predict the category of the
+    held-out validation item (and of the test item, after adding the validation item) from the history. Predictors:
+    the user's category frequencies (static), the smoothed interest state (EMA), the world model's transition
+    softmax, and the world model without the category graph A (A = 0). Reports mean log-likelihood and top-3 hit."""
+    preds = {"global": [], "static": [], "EMA": [], "world model": [], "world model, A=0": []}
+    glob_p = np.bincount(np.concatenate([d.cats[s] for s in d.train]), minlength=d.K).astype(float) + 1
+    glob_p = glob_p / glob_p.sum()
+    rows = []
+    for u in range(d.U):
+        for hist, target in [(d.train[u], d.val[u]), (np.concatenate([d.train[u], [d.val[u]]]), d.test[u])]:
+            if len(hist) < 3:
+                continue
+            c = d.cats[hist]
+            S = ema_states(c, d.K, cfg.eta)
+            freq = np.bincount(c, minlength=d.K) + 0.5
+            rows.append((S[-2], c[-1], S[-1], freq / freq.sum(), d.cats[target]))
+    ub = torch.tensor(np.vstack([r[0] for r in rows]), dtype=torch.float32, device=DEV)
+    cl = torch.tensor([r[1] for r in rows], device=DEV)
+    tg = torch.tensor([r[4] for r in rows], device=DEV)
+    dists = {"global": torch.tensor(glob_p, dtype=torch.float32, device=DEV).expand(len(rows), -1),
+             "static": torch.tensor(np.vstack([r[3] for r in rows]), dtype=torch.float32, device=DEV),
+             "EMA": torch.tensor(np.vstack([r[2] for r in rows]), dtype=torch.float32, device=DEV),
+             "world model": F.softmax(wm.trans_logits(ub, cl), -1),
+             "world model, A=0": F.softmax(torch.log(ub.clamp(min=1e-6)) + wm.mlp(ub), -1)}
+    res = {}
+    for k, p in dists.items():
+        p = p / p.sum(1, keepdim=True)
+        ll = torch.log(p.gather(1, tg[:, None]).clamp(min=1e-9)).mean().item()
+        top3 = (p.topk(3, 1).indices == tg[:, None]).any(1).float().mean().item()
+        res[k] = {"loglik": ll, "top3": top3}
+    res["n"] = len(rows)
+    log(f"   drift validity: " + " | ".join(f"{k}: ll={v['loglik']:.3f} top3={v['top3']:.3f}" for k, v in res.items() if k != "n"))
+    return res
+
+
+def apr_validity(d, cfg, warm=5, window=5):
+    """Is APR more than interest entropy? On real logs (users with >= 20 training interactions), compute an APR
+    analogue on the first half of each history (share of interactions in a not-yet-established category that the user
+    returns to within `window` interactions) and the first-half category entropy; correlate both with later exploration
+    in the second half (number of newly adopted categories: absent from the first half, >= 2 interactions in the second).
+    Reports Spearman correlations and the partial rank correlation of APR given entropy."""
+    a, e, y = [], [], []
+    for s in d.train:
+        if len(s) < 20:
+            continue
+        c = d.cats[s]
+        h = len(c) // 2
+        S = ema_states(c[:h], d.K, cfg.eta)
+        hits = []
+        for t in range(warm, h):
+            novel = S[t - 1][c[t]] <= 1.0 / d.K
+            hits.append(float(novel and (c[t] in c[t + 1:t + 1 + window])))
+        f1 = np.bincount(c[:h], minlength=d.K)
+        p1 = f1 / f1.sum()
+        f2 = np.bincount(c[h:], minlength=d.K)
+        a.append(np.mean(hits) if hits else 0.0)
+        e.append(-(p1[p1 > 0] * np.log(p1[p1 > 0])).sum())
+        y.append(int(((f1 == 0) & (f2 >= 2)).sum()))
+    a, e, y = map(np.array, (a, e, y))
+    if len(a) < 30:
+        return {"n": int(len(a))}
+    ra, re_, ry = (stats.rankdata(v) for v in (a, e, y))
+    resid = lambda v, w: v - np.polyval(np.polyfit(w, v, 1), w)
+    partial = stats.pearsonr(resid(ra, re_), resid(ry, re_))
+    out = {"n": int(len(a)),
+           "spearman_apr_future": float(stats.spearmanr(a, y).correlation),
+           "spearman_entropy_future": float(stats.spearmanr(e, y).correlation),
+           "spearman_apr_entropy": float(stats.spearmanr(a, e).correlation),
+           "partial_apr_future_given_entropy": float(partial[0]), "partial_p": float(partial[1])}
+    log(f"   APR validity: {out}")
+    return out
+
+
 def run_seed(cfg, d, seed):
     set_seed(seed)
     mdir = os.path.join(cfg.out, cfg.dataset, "models", f"seed{seed}")
@@ -975,8 +1406,12 @@ def run_seed(cfg, d, seed):
     gcn = train_bpr(d, cfg, os.path.join(mdir, "lightgcn.pt"), graph=norm_adj(d), name="LightGCN")
     log(f"[seed {seed}] training world model")
     wm = train_world_model(d, cfg, os.path.join(mdir, "world_model.pt"))
-    for p in list(sas.parameters()) + list(wm.parameters()):
+    members = [train_world_model(d, cfg, os.path.join(mdir, f"world_model_e{k}.pt"), seed=1000 * seed + k, boot=True)
+               for k in range(1, cfg.wm_ensemble)]
+    for p in list(sas.parameters()) + list(wm.parameters()) + [q for m in members for q in m.parameters()]:
         p.requires_grad_(False)
+    ens = WMEnsemble([wm] + members[:-1], members[-1], d)
+    set_seed(seed)
 
     poptensor = torch.tensor(d.pop, device=DEV)
     L = cfg.slate
@@ -1016,6 +1451,57 @@ def run_seed(cfg, d, seed):
         info[name] = inf
         policies[name] = PARL(net, sas, wm, d, cfg)
     save()
+
+    # CARES-P: penalty strength chosen on the held-out ensemble member (never trained against), first seed
+    ppath = os.path.join(rdir, "pessimism.json")
+    PJ = jload(ppath, {})
+    if "selected" not in PJ:
+        vusers = np.arange(d.U)[:: max(1, d.U // 3000)]
+        ref_vr, _ = eval_scores(lambda uu, hist: sas.score(pad_left(hist, cfg.maxlen)), d, vusers, "val")
+        pts = []
+        for lam in [0.0] + [float(x) for x in cfg.pess_grid.split(",")]:
+            if lam == 0.0:
+                pol = policies["CARES"]
+            else:
+                log(f"[seed {seed}] CARES-P candidate lambda_u={lam}")
+                net, _ = audited(sas, wm, d, cfg, wsel, os.path.join(mdir, f"parl_caresp_l{lam:g}.pt"), ref, ens=ens, lam_u=lam)
+                pol = PARL(net, sas, wm, d, cfg)
+            vr, _ = slate_accuracy(pol, d, cfg, vusers, split="val")
+            m = sim_eval(pol, "wm", vpop, d, cfg, ens.holdout, seed=0)
+            pts.append({"lambda_u": lam, "ValRecall": vr, **{x: m[x] for x in ["Entropy", "LTS", "APR", "ECI"]}})
+        PJ = {"points": pts, "selected": pts[health_select(pts, ref_vr, cfg)]["lambda_u"], "sasrec_val_recall": ref_vr,
+              "rule": "selection simulator = held-out ensemble member; same accuracy guard and health objective as CARES"}
+        jdump(PJ, ppath)
+        log(f"  CARES-P lambda_u selected: {PJ['selected']}")
+    lam_sel = PJ["selected"]
+    if lam_sel == 0.0:
+        policies["CARES-P"] = policies["CARES"]
+    else:
+        net, inf = audited(sas, wm, d, cfg, wsel, os.path.join(mdir, f"parl_caresp_l{lam_sel:g}.pt"), ref, ens=ens, lam_u=lam_sel)
+        info["CARES-P"] = inf
+        policies["CARES-P"] = PARL(net, sas, wm, d, cfg)
+    save()
+
+    # diversity re-rankers with knobs chosen by the CARES selection rule (first seed), and SlateQ
+    if seed == cfg.seed_list()[0] or not os.path.exists(os.path.join(rdir, "knobs.json")):
+        knobs = select_knobs(sas, wm, d, cfg, rdir)
+    else:
+        knobs = jload(os.path.join(rdir, "knobs.json"))["selected"]
+    for name in KNOBS:
+        policies[name] = make_reranker(name, sas, d, cfg, knobs[name])
+    log(f"[seed {seed}] training SlateQ")
+    policies["SlateQ"] = SlateQ(train_slateq(sas, wm, d, cfg, os.path.join(mdir, "slateq.pt")), sas, wm, d, cfg)
+
+    if seed == cfg.seed_list()[0]:
+        if "validity" not in R:
+            log(f"[seed {seed}] validity tests")
+            R["validity"] = {"drift": wm_drift_validity(d, cfg, wm), "apr": apr_validity(d, cfg)}
+            save()
+        tradeoff_sweep(sas, wm, d, cfg, mdir, rdir)
+    if cfg.dataset == "kuairec" and "real_cf" not in R:
+        log(f"[seed {seed}] KuaiRec real-counterfactual evaluation")
+        R["real_cf"] = real_cf_eval(policies, sas, wm, d, cfg)
+        save()
 
     tpop = d.pop_test[: cfg.n_sim_users]
     all_users = np.arange(d.U)
@@ -1060,12 +1546,12 @@ def run_seed(cfg, d, seed):
 # =============================================================================
 # Analysis: tables, figures, significance, macros
 # =============================================================================
-MAIN = ["Pop", "BPR-MF", "LightGCN", "SASRec", "SASRec+MMR", "RL-Engage", "CARES"]
+MAIN = ["Pop", "BPR-MF", "LightGCN", "SASRec", "SASRec+MMR", "SASRec+DPP", "SASRec+Calib", "RL-Engage", "SlateQ", "CARES", "CARES-P"]
 ABL = ["CARES", "w/o causal model", "w/o diversity reward", "w/o resilience reward",
        "w/o Pareto selection", "w/o sandbox audit"]
 LT = [("CTR", 1), ("Entropy", 1), ("ECI", -1), ("LTS", 1), ("APR", 1)]
-DSNAME = {"beauty": "Amazon Beauty", "ml-1m": "MovieLens-1M", "synthetic": "Synthetic"}
-DSMAC = {"beauty": "Beauty", "ml-1m": "MovieLens", "synthetic": "Synthetic"}
+DSNAME = {"beauty": "Amazon Beauty", "ml-1m": "MovieLens-1M", "kuairec": "KuaiRec", "synthetic": "Synthetic"}
+DSMAC = {"beauty": "Beauty", "ml-1m": "MovieLens", "kuairec": "KuaiRec", "synthetic": "Synthetic"}
 
 
 def get(R, method, key):
@@ -1196,14 +1682,14 @@ def analyze(cfg):
         P = jload(os.path.join(rdir, "pareto.json"))
         if P and "points" in P:
             pts = P["points"]
-            x = [p["CTR"] for p in pts]; y = [p["Entropy"] for p in pts]; f = [p.get("pareto", False) for p in pts]
+            x = [p.get("ValRecall", p["CTR"]) for p in pts]; y = [p["Entropy"] for p in pts]; f = [p.get("pareto", False) for p in pts]
             fig, ax = plt.subplots(figsize=(3.4, 2.6))
             ax.scatter([a for a, b in zip(x, f) if not b], [a for a, b in zip(y, f) if not b], c="0.6", s=18, label="dominated")
             ax.scatter([a for a, b in zip(x, f) if b], [a for a, b in zip(y, f) if b], c="C0", s=22, label="Pareto set")
             si = P.get("selected_index")
             if si is not None:
                 ax.scatter([x[si]], [y[si]], marker="*", s=140, c="C3", label="selected")
-            ax.set_xlabel("CTR (engagement)"); ax.set_ylabel("Interest entropy"); ax.legend(fontsize=7)
+            ax.set_xlabel("Validation Recall@10"); ax.set_ylabel("Interest entropy"); ax.legend(fontsize=7)
             fig.tight_layout(); fig.savefig(os.path.join(gdir, "figures", f"pareto_{ds}.pdf")); plt.close(fig)
         # APR over time
         fig, ax = plt.subplots(figsize=(3.4, 2.6))
@@ -1214,6 +1700,118 @@ def analyze(cfg):
                 ax.plot(np.arange(1, len(c) + 1), np.cumsum(c) / np.arange(1, len(c) + 1), label=m)
         ax.set_xlabel("Simulation step"); ax.set_ylabel("Running APR"); ax.legend(fontsize=7)
         fig.tight_layout(); fig.savefig(os.path.join(gdir, "figures", f"apr_time_{ds}.pdf")); plt.close(fig)
+        # transfer analysis: do health gains measured in the training sandbox survive independent dynamics / real data?
+        tr_rows = []
+        for m in MAIN + ABL[1:]:
+            if m == "SASRec":
+                continue
+            row = {"method": m}
+            for key in ["Entropy", "APR", "LTS"]:
+                dw = [R["methods"][m]["wm"][key] - R["methods"]["SASRec"]["wm"][key] for R in runs if m in R["methods"]]
+                de = [R["methods"][m]["ext"][key] - R["methods"]["SASRec"]["ext"][key] for R in runs if m in R["methods"]]
+                if dw:
+                    row[f"d_wm_{key}"], row[f"d_ext_{key}"] = float(np.mean(dw)), float(np.mean(de))
+            rc_ = [R["real_cf"]["methods"] for R in runs if "real_cf" in R and m in R["real_cf"]["methods"]]
+            if rc_:
+                row["d_real_NovelLiked"] = float(np.mean([x[m]["NovelLiked"] - x["SASRec"]["NovelLiked"] for x in rc_]))
+                row["d_real_Liked"] = float(np.mean([x[m]["Liked"] - x["SASRec"]["Liked"] for x in rc_]))
+            if len(row) > 1:
+                tr_rows.append(row)
+        pts_w, pts_e = {k: [] for k in ["Entropy", "APR"]}, {k: [] for k in ["Entropy", "APR"]}
+        SW0 = jload(os.path.join(rdir, "sweep.json"), [])
+        base0 = runs[0]["methods"].get("SASRec")
+        for k in ["Entropy", "APR"]:
+            for r in tr_rows:
+                if f"d_wm_{k}" in r:
+                    pts_w[k].append(r[f"d_wm_{k}"]); pts_e[k].append(r[f"d_ext_{k}"])
+            if base0:
+                for r in SW0:
+                    pts_w[k].append(r["wm"][k] - base0["wm"][k]); pts_e[k].append(r["ext"][k] - base0["ext"][k])
+        corr = {}
+        for k in ["Entropy", "APR"]:
+            if len(pts_w[k]) >= 4:
+                x, y = np.array(pts_w[k]), np.array(pts_e[k])
+                corr[k] = {"pearson": float(stats.pearsonr(x, y)[0]), "spearman": float(stats.spearmanr(x, y).correlation),
+                           "slope": float(np.polyfit(x, y, 1)[0]), "n": int(len(x))}
+        jdump({"rows": tr_rows, "sandbox_vs_external": corr}, os.path.join(gdir, f"transfer_{ds}.json"))
+        if tr_rows:
+            has_real = any("d_real_NovelLiked" in r for r in tr_rows)
+            hdr = "Method & $\\Delta$Ent (sandbox) & $\\Delta$Ent (ext.) & $\\Delta$APR (sandbox) & $\\Delta$APR (ext.)" + \
+                  (" & $\\Delta$Novel liked (real)" if has_real else "") + " \\\\"
+            cap = (f"Transfer of long-term gains on {nm}: change relative to SASRec in the training sandbox and in the "
+                   f"independent simulator" + (" and on KuaiRec's real responses" if has_real else "") + f" (mean over {n} seeds). ")
+            for k, v in corr.items():
+                cap += f"Across all methods and sweep points, sandbox vs.\\ external $\\Delta${k}: Pearson $r={v['pearson']:.2f}$, slope {v['slope']:.2f} ($n={v['n']}$). "
+            lines = ["\\begin{table}[t]", "\\centering", f"\\caption{{{cap}}}", f"\\label{{tab:transfer_{ds}}}",
+                     "\\resizebox{\\linewidth}{!}{%", "\\begin{tabular}{l" + "c" * (5 if has_real else 4) + "}", "\\toprule", hdr, "\\midrule"]
+            for r in tr_rows:
+                cells = [f"{r.get(c, float('nan')):+.3f}" for c in ["d_wm_Entropy", "d_ext_Entropy", "d_wm_APR", "d_ext_APR"]]
+                if has_real:
+                    cells.append(f"{r['d_real_NovelLiked']:+.4f}" if "d_real_NovelLiked" in r else "--")
+                lines.append(("\\cares{}" if r["method"] == "CARES" else r["method"]) + " & " + " & ".join(cells) + " \\\\")
+            lines += ["\\bottomrule", "\\end{tabular}}", "\\end{table}"]
+            open(os.path.join(T, f"transfer_{ds}.tex"), "w").write("\n".join(lines))
+        # CARES-P penalty selection figure
+        PJ = jload(os.path.join(rdir, "pessimism.json"), {})
+        if PJ.get("points"):
+            macros.append(f"\\newcommand{{\\{mac}LambdaU}}{{{PJ['selected']:g}}}")
+        # trade-off sweep: accuracy vs long-term health for every knob of every re-ranker and CARES candidate
+        SW = jload(os.path.join(rdir, "sweep.json"), [])
+        if SW:
+            fig, axes = plt.subplots(1, 2, figsize=(6.8, 2.6))
+            for ax, (sim, key, lab) in zip(axes, [("wm", "Entropy", "Sandbox interest entropy"),
+                                                  ("ext", "APR", "External-simulator APR")]):
+                for i, mname in enumerate(sorted({r["method"] for r in SW})):
+                    rs = [r for r in SW if r["method"] == mname]
+                    rs.sort(key=lambda r: r["Recall@10"])
+                    style = dict(marker="*", s=40) if mname.startswith("CARES") else dict(marker="o", s=14)
+                    ax.scatter([r["Recall@10"] for r in rs], [r[sim][key] for r in rs], label=mname, color=f"C{i}", **style)
+                    if not mname.startswith("CARES"):
+                        ax.plot([r["Recall@10"] for r in rs], [r[sim][key] for r in rs], color=f"C{i}", lw=0.8)
+                for b in ["SASRec", "RL-Engage", "SlateQ"]:
+                    v = [(R["methods"][b]["Recall@10"], R["methods"][b][sim][key]) for R in runs[:1] if b in R["methods"]]
+                    if v:
+                        ax.scatter([v[0][0]], [v[0][1]], marker="x", s=30, color="k")
+                        ax.annotate(b, v[0], fontsize=6)
+                ax.set_xlabel("Recall@10 (test)"); ax.set_ylabel(lab)
+            axes[0].legend(fontsize=6)
+            fig.tight_layout(); fig.savefig(os.path.join(gdir, "figures", f"tradeoff_{ds}.pdf")); plt.close(fig)
+        # KuaiRec real counterfactual feedback
+        rc = [R["real_cf"] for R in runs if "real_cf" in R]
+        if rc:
+            meths = [m for m in MAIN if m in rc[0]["methods"]]
+            cols = [("Watch", "Watch ratio", 3), ("Liked", "Liked@10", 3), ("SlateEntropy", "Slate entropy", 3),
+                    ("NovelLiked", "Novel liked@10", 4)]
+            lines = ["\\begin{table}[t]", "\\centering",
+                     f"\\caption{{One-step evaluation on KuaiRec's fully observed matrix ({rc[0]['n_users']} users, "
+                     f"{rc[0]['n_items']} items; true responses to every recommended item; mean $\\pm$ std over {len(rc)} seeds). "
+                     f"Liked: watch ratio $\\geq 2$. Engagement AUC on true labels: world model "
+                     f"{np.mean([r['auc']['world_model'] for r in rc]):.3f}, SASRec {np.mean([r['auc']['sasrec'] for r in rc]):.3f}.}}",
+                     "\\label{tab:realcf}", "\\resizebox{\\linewidth}{!}{%", "\\begin{tabular}{lcccc}", "\\toprule",
+                     "Method & " + " & ".join(h + " $\\uparrow$" for _, h, _ in cols) + " \\\\", "\\midrule"]
+            for m in meths:
+                cells = [fmt(np.array([r["methods"][m][k] for r in rc]), dec) for k, _, dec in cols]
+                lines.append(("\\cares{}" if m == "CARES" else m) + " & " + " & ".join(cells) + " \\\\")
+            lines += ["\\bottomrule", "\\end{tabular}}", "\\end{table}"]
+            open(os.path.join(T, f"realcf_{ds}.tex"), "w").write("\n".join(lines))
+        # validity tests (first seed)
+        val = next((R["validity"] for R in runs if "validity" in R), None)
+        if val:
+            dr, ap = val["drift"], val["apr"]
+            lines = ["\\begin{table}[t]", "\\centering",
+                     f"\\caption{{Validity checks on real logs of {nm}. Top: predicting the category of each user's held-out "
+                     f"next item ({dr['n']:,} predictions). Bottom: does APR predict later exploration beyond entropy "
+                     f"({ap.get('n', 0):,} users)?}}", f"\\label{{tab:validity_{ds}}}", "\\footnotesize",
+                     "\\begin{tabular}{lcc}", "\\toprule", "Predictor & Log-likelihood $\\uparrow$ & Top-3 hit $\\uparrow$ \\\\", "\\midrule"]
+            for k in ["global", "static", "EMA", "world model, A=0", "world model"]:
+                lines.append(f"{k} & {dr[k]['loglik']:.3f} & {dr[k]['top3']:.3f} \\\\")
+            if "spearman_apr_future" in ap:
+                lines += ["\\midrule", "Correlation with later new-category adoption & $\\rho$ & \\\\",
+                          f"APR (first half) & {ap['spearman_apr_future']:.3f} & \\\\",
+                          f"Entropy (first half) & {ap['spearman_entropy_future']:.3f} & \\\\",
+                          f"APR given entropy (partial) & {ap['partial_apr_future_given_entropy']:.3f} & $p$={ap['partial_p']:.3g} \\\\"]
+            lines += ["\\bottomrule", "\\end{tabular}", "\\end{table}"]
+            open(os.path.join(T, f"validity_{ds}.tex"), "w").write("\n".join(lines))
         log(f"analysis written for {ds} ({n} seeds)")
     pd.DataFrame(stats_rows).to_csv(os.path.join(gdir, "significance.csv"), index=False)
     hp = asdict(Cfg()); hp.pop("out"); hp.pop("data_dir"); hp.pop("quick")

@@ -9,3 +9,10 @@ __pycache__/
 kaggle_data/
 kaggle_kernel/
 cares_out_smoke/
+fake_kuairec/
+fk/
+kuairec_dl/
+kaggle_kuairec/
+kaggle_out/
+cares_out_smoke*/
+*.log
