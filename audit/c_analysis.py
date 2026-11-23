@@ -116,15 +116,34 @@ def c3(Y, users, items, cold_items=0):
     return clf.predict_proba(np.array(Xe))[:, 1].reshape(Y.shape)
 
 
-def c4(Y, S, nov=None, pop=None, n=None, B=1000, seed=0, policy_from=None):
+def load_recs(variant="warm", seed=0):
+    """Named recommenders (addendum F, recsys_baselines.py): top-10 by their own score; recommenders only, never simulators."""
+    f = os.path.join(ROOT, "recsys", f"recsys_{variant}_seed{seed}.npz")
+    if not os.path.exists(f):
+        return {}
+    z = np.load(f)
+    R = {nm: z[f"S_{k}"].astype(float) for k, nm in [("BPR", "BPR-MF"), ("LightGCN", "LightGCN"), ("SASRec", "SASRec")]
+         if f"S_{k}" in z}
+    mp = os.path.join(ROOT, "recsys", f"mostpop_{variant}.npy")
+    if os.path.exists(mp) and R:
+        c = np.load(mp)
+        n = next(iter(R.values())).shape[0]
+        R["MostPop (likes)"] = np.broadcast_to(c[None, :] + 1e-6 * np.arange(len(c))[None, :], (n, len(c))).copy()
+    return R
+
+
+def c4(Y, S, nov=None, pop=None, n=None, B=1000, seed=0, policy_from=None, recs=None, topk=10):
     n = n or Y.shape[0]
     Yn = Y[:n]
     rng = np.random.default_rng(seed)
-    top10 = lambda M: np.argsort(-M, 1)[:, :10]
+    top10 = lambda M, _k=topk: np.argsort(-M, 1)[:, :_k]
     pols = {f"greedy[{k}]": top10(v[:n]) for k, v in S.items() if policy_from is None or k in policy_from}
+    for k, v in (recs or {}).items():
+        pols[k] = top10(v[:n])
     if pop is not None:
-        pols["popularity"] = top10(np.broadcast_to(pop[None, :], Yn.shape).astype(float))
-    pols["random"] = np.stack([rng.permutation(Yn.shape[1])[:10] for _ in range(n)])
+        P_ = pop[:n] if np.ndim(pop) == 2 else np.broadcast_to(pop[None, :], Yn.shape)
+        pols["popularity"] = top10(P_.astype(float))
+    pols["random"] = np.stack([rng.permutation(Yn.shape[1])[:topk] for _ in range(n)])
     names = list(pols)
     R = np.stack([np.nanmean(np.take_along_axis(Yn, pols[p], 1), 1) for p in names])   # [P, n] real per-user values
     res = {"policies": {}, "simulators": {}}
@@ -167,11 +186,27 @@ def main():
     out["C2_100"] = c2(Y[:100], {**{k: v[:100] for k, v in S.items()}, **S100}, dur)
     big = pd.read_csv(os.path.join(KR, "big_matrix.csv"), usecols=["video_id"])
     pop = big.video_id.value_counts().reindex(items).fillna(0).values
-    out["C4_300"] = c4(Y, S, pop=pop)
-    out["C4_100"] = c4(Y, {**{k: v[:100] for k, v in S.items()}, **S100}, pop=pop, n=100)
+    R = load_recs("warm", 0)
+    out["C4_300"] = c4(Y, S, pop=pop, recs=R)
+    out["C4_100"] = c4(Y, {**{k: v[:100] for k, v in S.items()}, **S100}, pop=pop, n=100, recs=R)
     neutral = [k for k in S if k.startswith("Trained")]          # policies built only from trained simulators
-    out["C4_300_neutral"] = c4(Y, S, pop=pop, policy_from=neutral)
-    out["C4_100_neutral"] = c4(Y, {**{k: v[:100] for k, v in S.items()}, **S100}, pop=pop, n=100, policy_from=neutral)
+    out["C4_300_neutral"] = c4(Y, S, pop=pop, policy_from=neutral, recs=R)
+    out["C4_100_neutral"] = c4(Y, {**{k: v[:100] for k, v in S.items()}, **S100}, pop=pop, n=100, policy_from=neutral, recs=R)
+    # addendum F sensitivity: the same menus with the named recommenders re-trained from other seeds, and without them
+    out["F_recseeds"] = {}
+    for s_ in (1, 2):
+        Rs = load_recs("warm", s_)
+        if Rs:
+            for menu, pf in [("full", None), ("neutral", neutral)]:
+                r = c4(Y, S, pop=pop, policy_from=pf, recs=Rs, B=200)
+                out["F_recseeds"][f"seed{s_}_{menu}"] = {"real_best": r["real_best"], "policies": {p: v["real_value"] for p, v in r["policies"].items()},
+                                                         "simulators": {k: {m: {"tau": v[m]["tau"], "regret": v[m]["regret"]} for m in v}
+                                                                        for k, v in r["simulators"].items()}}
+    for menu, pf in [("full", None), ("neutral", neutral)]:
+        r = c4(Y, S, pop=pop, policy_from=pf, B=200)
+        out["F_recseeds"][f"no_named_{menu}"] = {"real_best": r["real_best"],
+                                                 "simulators": {k: {m: {"tau": v[m]["tau"], "regret": v[m]["regret"]} for m in v}
+                                                                for k, v in r["simulators"].items()}}
     json.dump(out, open(os.path.join(ROOT, "C_analysis.json"), "w"), indent=1)
     print("C2 (300 users): AUC | within-duration-bin AUC")
     for k, v in out["C2_300"].items():

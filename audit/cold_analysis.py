@@ -10,7 +10,7 @@ from sklearn.metrics import roc_auc_score
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from c_analysis import load_sims, c4, duration, ROOT, KR  # noqa: E402
+from c_analysis import load_sims, load_recs, c4, duration, ROOT, KR  # noqa: E402
 from e_analysis import paired_auc  # noqa: E402
 
 
@@ -66,8 +66,10 @@ def main():
         # all-data counts only for warm; for cold, popularity is undefined -> omit by passing None
         popp = pop[M] if part == "warm" else None
         sims = {k: v[:, M] for k, v in Sc.items()}
-        out[f"{part}_policy_full"] = c4(Yp, sims, pop=popp, B=500)
-        out[f"{part}_policy_neutral"] = c4(Yp, sims, pop=popp, B=500, policy_from=[k for k in sims if k.startswith("Trained")])
+        recs = {k: v[:, M] for k, v in load_recs("cold", 0).items()}     # named recommenders trained without the cold videos
+        out[f"{part}_policy_full"] = c4(Yp, sims, pop=popp, B=500, recs=recs)
+        out[f"{part}_policy_neutral"] = c4(Yp, sims, pop=popp, B=500, policy_from=[k for k in sims if k.startswith("Trained")], recs=recs)
+        out[f"{part}_menu_values"] = {p: v["real_value"] for p, v in out[f"{part}_policy_full"]["policies"].items()}
         if "Fine-tuned Qwen2.5-3B (cold-trained)" in Sc:
             out[f"{part}_paired"] = {
                 "FT_minus_infomatched": paired_auc(Yp, Sc["Fine-tuned Qwen2.5-3B (cold-trained)"][:, M], Sc["Info-matched trained (cold-trained)"][:, M]),

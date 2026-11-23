@@ -12,3 +12,9 @@
 - jin2023selection, smith2006optimizer: from memory, verify volume/pages.
 
 - VERIFIED 2026-11-23: bougie2025simuser = ACL 2025 Industry Track (aclanthology 2025.acl-industry.5; Anthology spells 2nd author "Narimawa", arXiv "Narimasa" - kept arXiv); fan2023calibration authors Fan, Si, Zhang (arXiv 2205.09809). Standard refs (deep ensembles, MC dropout, MOPO, MOReL, Schnabel, MIND, RecSim, Qwen2.5, Angelopoulos-Bates, Jin-Candes JMLR 24, Smith-Winkler MS 52(3) 311-322) checked against known records - no changes.
+
+## Added 2026-11-23 (addendum F + related-work recheck)
+- hsu2024minimizing: venue inferred from DOI 10.1145/3626772.3661358 (SIGIR '24 proceedings prefix); full author list ("and others") to complete from ACM DL.
+- bonin2025offlineab: arXiv only (v2 Sep 2026); check for a venue version.
+- que2026llmjudge (KDD 2026, DOI 10.1145/3770855.3818169) is now cited in Related Work; it ranks 9 CF recommenders (incl. LightGCN) with an LLM judge against KuaiRec/Coat unbiased test sets.
+- rendle2009bpr, he2020lightgcn, kang2018sasrec: standard references.

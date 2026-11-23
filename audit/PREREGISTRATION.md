@@ -92,3 +92,16 @@ No further LLM variants will be added after these.
 - Learning curve: fine-tuned LLM on nested subsets (500/1,000/2,000/4,000 of the same 8,000 examples); optional, reported only if completed.
 - DR/PPI evaluation with a random-exposure label budget (ppi_ope.py); supporting analysis, no method claim.
 - Deviation: the fine-tuned LLM cold-start run uses an fp16 LoRA on P100 or the original 4-bit QLoRA on T4, whichever GPU is available first.
+- Outcome E (2026-11-23): the fp16/P100 path diverged (NaN); the cold-start fine-tuned LLM used the original 4-bit QLoRA on T4. Fine-tuned LLM does not exceed the information-matched model on cold videos (paired AUC -0.015 [-0.027, -0.002]) -> reported as planned. Learning curve not run (GPU quota exhausted); no data-efficiency claim.
+
+## Addendum F (2026-11-23, self-review; exploratory, recorded before the menu analyses were re-run)
+- F1 named recommenders: BPR-MF (Rendle 2009), LightGCN (He 2020; 3 layers) and SASRec (Kang & McAuley 2018; 2 blocks,
+  full softmax) trained on the same KuaiRec training logs (timestamp < t80, positives watch ratio >= 2), plus MostPop
+  (liked-count popularity in the training logs). Early stopping on a random 5% holdout of training positives; quality
+  reported on the logged validation period and on DEV-user ground truth only. Recommenders only (never simulators).
+  Added to every menu (full and neutral; candidate pools D2; practitioner reference in D1; cold-start E, retrained
+  without the cold videos). Seeds 0-2 (seed 0 in main tables; 1-2 as sensitivity).
+- F2 decision validity on Coat: 16 random candidates per user, top-3 selection (top-5 sensitivity), trained and B3 LLM
+  simulators, named BPR-MF and LightGCN trained on Coat's self-selected ratings; SASRec not applicable (no timestamps).
+- Planned reading: if conclusions on Q2/Q3 change when established recommenders are on the menu, the paper reports the
+  new numbers as primary and the old menus as a sensitivity analysis.

@@ -25,8 +25,10 @@ remain reliable when the menu contains recommenders built from its own predictio
 (3B--32B, several prompts) predict responses at or below chance to modestly above it (AUC 0.39--0.60; 0.63--0.64 when given the
 platform's own rewatch statistics, which alone reach 0.74--0.78), although a trained model given exactly the information in
 their prompts reaches 0.81. Their decisions fail accordingly: across candidate pools,
-every zero-shot LLM ranks seventeen recommenders inversely to real users, and when a practitioner tunes how strongly to optimise
-against the LLM, the chosen recommender loses 9--13 points of engagement on held-out users. Calibration does not repair this:
+every zero-shot LLM ranks a menu of 22 recommenders, including BPR-MF, LightGCN, SASRec and most-popular, inversely to real users or at
+chance, and prefers recommenders built from LLM predictions; when a practitioner tunes how strongly to optimise
+against the LLM, the chosen recommender loses 9--13 points of engagement on held-out users. Even on a menu without LLM-built
+recommenders, no zero-shot LLM picks the best one. Calibration does not repair this:
 calibrated LLM estimates are nearly constant, so the LLM cannot tell good recommenders from bad ones. Trained simulators and
 the same LLM fine-tuned on 8,000 logged interactions choose recommenders with regret of at most 0.04. For newly uploaded
 videos, ID-based simulators lose this validity and zero-shot LLMs do not restore it, while a small model trained on behaviour
@@ -53,7 +55,8 @@ We audit decision validity where it can be measured. KuaiRec~\cite{gao2022kuaire
 99.6\% of 3,327 short videos, none of which occur in the training logs of these users. We separate three questions:
 \begin{itemize}
 \item[\textbf{Q1}] \emph{Prediction:} does the simulator predict observed responses on held-out pairs?
-\item[\textbf{Q2}] \emph{Choice from a fixed menu:} does it choose a good recommender among externally built ones?
+\item[\textbf{Q2}] \emph{Choice from a fixed menu:} does it choose a good recommender among externally built ones, including
+established recommenders (BPR-MF, LightGCN, SASRec, most-popular)?
 \item[\textbf{Q3}] \emph{Self-referential choice:} does it remain reliable when recommenders are built from its own
 predictions, and as optimisation against it intensifies?
 \end{itemize}
@@ -64,10 +67,12 @@ serve as boundary cases.
 
 \textbf{Findings.} (1) Zero-shot open LLMs fail Q1 on short video, also within duration bins, while a trained model given only
 their inputs succeeds; the inputs are sufficient, the zero-shot models do not use them (Sec.~\ref{sec:q1}). (2) They fail Q3:
-every zero-shot LLM ranks recommenders inversely to real users in all candidate pools tested, and tuning optimisation strength
+every zero-shot LLM ranks recommenders inversely to real users or at chance in all candidate pools tested and chooses its own
+greedy recommender, and tuning optimisation strength
 by the LLM's own estimate loses 9--13 points of engagement. Their calibrated estimates are nearly constant, so the failure is a
-lack of discrimination rather than inflated optimism. On Q2 the 32B model chooses reasonably among trained-simulator
-recommenders; smaller models do not, or only for some candidate draws (Sec.~\ref{sec:decision}). (3) Fine-tuning a 3B LLM on
+lack of discrimination rather than inflated optimism. On Q2, a menu without LLM-built recommenders, no zero-shot LLM picks the
+best recommender: the 32B model ranks the menu positively but prefers a collaborative-filtering recommender (regret 0.03), and
+the 7B model prefers random selection (Sec.~\ref{sec:decision}). (3) Fine-tuning a 3B LLM on
 8,000 logged interactions repairs Q1--Q3 (Sec.~\ref{sec:ft}). (4) On newly uploaded videos, ID-based trained simulators lose their decision validity (regret 0.08--0.09) and zero-shot LLMs
 do not restore it, whereas a model reading the same content as the LLM but trained on behaviour remains decision-valid
 (Sec.~\ref{sec:cold}). (5) Trained simulators choose well but misestimate the
@@ -79,7 +84,8 @@ We evaluate one-shot top-10 selections under these fixed responses, not behaviou
 effects, repeated exposure or changing preferences. LLM conclusions concern the tested open models, zero-shot unless stated.
 
 \textbf{Contributions.} A decision-validity protocol for recommender simulators (Q1--Q3) with an optimisation-strength sweep;
-to our knowledge the first comparison of LLM and trained user simulators against fully observed responses; controls for
+a side-by-side comparison of LLM and trained user simulators against the same fully observed responses, on menus that include
+established recommenders and recommenders built from each simulator; controls for
 duration, information access, candidate sampling, calibration and behavioural supervision; and a release with split
 manifests, prompts, predictions, automated leakage checks and a dated record of confirmatory and exploratory analyses.
 
@@ -93,7 +99,12 @@ than the recommender under test and flips about 20\% of simulated A/B winners on
 real users. LLM simulators over-estimate engagement on real behaviour traces~\cite{omnibehavior2026}, rarely quit when real
 customers would~\cite{simcustomers2026}, and share biases that disagreement between simulators cannot
 reveal~\cite{zerhoudi2026wrong}. UserMirrorer uses KuaiRec's logged interactions with synthetic candidate
-lists~\cite{wei2025mirroring}; we use its fully observed matrix.
+lists~\cite{wei2025mirroring}; we use its fully observed matrix. Closest to our decision questions, an LLM judge of top-$K$
+lists ranks nine collaborative-filtering recommenders more consistently with KuaiRec's and Coat's unbiased test sets than holdout
+testing does~\cite{que2026llmjudge}; LLM pairwise preferences between slates recover utility-based rankings of recommenders on
+logged data~\cite{bonin2025offlineab}; and a learned (non-LLM) simulator's ordering of policies has been compared with live
+launches~\cite{hsu2024minimizing}. We add trained simulators on the same ground truth, menus that contain recommenders built from
+the simulator itself, and an optimisation-strength sweep.
 
 \textbf{Learned simulators and policy selection.} Model-based offline RL optimises policies against learned models with
 uncertainty penalties~\cite{yu2020mopo,kidambi2020morel}; DORL~\cite{gao2023dorl} and ROLeR~\cite{zhang2024roler} adapt this
@@ -140,7 +151,7 @@ Prediction-time history \checkmark & Each user's most recent rewatched videos in
 Supervised examples \checkmark & Fine-tuned LLM and information-matched model: logged interactions in $[t_{50}, t_{80})$, histories strictly earlier; 8,000 balanced examples for fine-tuning (52 of their users are LLM test users, through big-matrix rows only). The information-matched model uses 80,000 natural-rate examples from the same window. \\
 Statistics & User and video rewatch rates for the platform-statistics prompt: training logs only (video rate smoothed towards the global rate with 20 pseudo-counts). Popularity policy: big-matrix play counts (all logs; no GT pairs). \\
 Calibration & Where calibrated values are reported, Platt scaling on the logit of each score, cross-fitted over two halves of the evaluated users (fit on one half, apply to the other). Rankings, AUC and Kendall $\tau$ are unaffected. \\
-Model selection & Trained simulators: fixed architectures, early stopping on logged validation; no tuning on GT. LLM prompts: four pre-specified variants plus the platform-statistics variant; none were selected on test results. Mixing weight in Sec.~\ref{sec:sweep}: chosen on a random half of users by the simulator's own estimate, reported on the other half. \\
+Model selection & Trained simulators: fixed architectures, early stopping on logged validation; no tuning on GT. LLM prompts: four pre-specified variants plus the platform-statistics variant; none were selected on test results. Named recommenders: fixed architectures, early stopping on a random 5\% holdout of training positives; quality checked on dev users only. Mixing weight in Sec.~\ref{sec:sweep}: chosen on a random half of users by the simulator's own estimate, reported on the other half. \\
 Frozen before test analysis & Splits, subsets, prompts and models of H1--H5 and addendum B were fixed in a dated pre-registration; analyses added later are listed as exploratory (Appendix~\ref{app:prereg}). \\
 \bottomrule
 \end{tabular}
@@ -191,14 +202,26 @@ platform-statistics variant adds the user's and the video's rewatch rates from t
 on 8,000 balanced logged interactions, compared with the same model zero-shot in the same format. (A 7B model did not fit
 QLoRA training on a 16\,GB GPU.)
 
+\subsection{Recommenders}\label{sec:recs}
+A recommender gives each user a top-10 list from the 200 candidates. The menus contain three kinds.
+\textbf{Named recommenders}, trained on the same logs as the simulators (positives: watch ratio $\ge 2$ before $t_{80}$):
+BPR-MF~\cite{rendle2009bpr} (64 dimensions), LightGCN~\cite{he2020lightgcn} (3 layers, BPR loss), SASRec~\cite{kang2018sasrec}
+(2 self-attention blocks over the user's last 50 liked videos, full-softmax next-item loss) and most-popular by liked count.
+Early stopping uses a random 5\% holdout of training positives; seed 0 is used in the menus, seeds 1--2 as sensitivity.
+As a competence check on the 423 \emph{dev} users only, their top 10 among all 3,327 small-matrix videos are liked 56--64\% of
+the time (most-popular 58\%, random 5\%). \textbf{Simulator-built recommenders}: greedy top-10 by each simulator's score;
+for trained simulators these are ordinary pointwise recommenders, for LLMs they are what optimising against the LLM produces.
+\textbf{Baselines}: play-count popularity and random. Named recommenders are never used as simulators.
+
 \subsection{Decision estimands}
 For a top-10 policy $\pi$ and users $U$, the \emph{observed value} is $V(\pi)=\frac{1}{|U|}\sum_{u}\frac{1}{|S_u|}\sum_{i\in S_u}y_{ui}$
 over the selected items $S_u$ with observed response $y_{ui}\in\{0,1\}$; a simulator's \emph{estimate} $\hat V(\pi)$ replaces $y_{ui}$
 by its score (calibrated where levels are compared). The \emph{regret} of a simulator over a menu is
-$\max_\pi V(\pi)-V(\hat\pi)$ with $\hat\pi=\arg\max_\pi\hat V(\pi)$. The \textbf{full menu} contains seventeen policies: greedy top-10
-by each of the fifteen simulators evaluated on all 300 users, popularity and random (on the 100-user subset, the 32B variants
-add their own policies). The \textbf{neutral menu} contains only greedy policies of the three trained
-simulators, popularity and random, so no policy was built from the LLMs. We report Kendall $\tau$ between $V$ and $\hat V$ over the
+$\max_\pi V(\pi)-V(\hat\pi)$ with $\hat\pi=\arg\max_\pi\hat V(\pi)$. The \textbf{full menu} contains 22 recommenders: greedy top-10
+by each of the sixteen simulators evaluated on all 300 users, the four named recommenders, play-count popularity and random (on the
+100-user subset, the four 32B variants add their own greedy recommenders). The \textbf{neutral menu} (10 recommenders) drops every
+recommender built from an LLM: greedy top-10 of the four trained simulators, the named recommenders, popularity and random. We
+report Kendall $\tau$ between $V$ and $\hat V$ over the
 menu, regret, and how often the choice is the observed best, with 1,000 user bootstraps. Paired differences use the same users,
 candidates and labels; 32B results use the first 100 users for every simulator.
 
@@ -259,8 +282,10 @@ zero-shot LLM none.
 \section{Q2 and Q3: Choosing a Recommender}\label{sec:decision}
 \subsection{Fixed menus}
 \begin{table}[t]
-\caption{Policy choice, KuaiRec (300 users; observed value of the best policy, greedy DeepFM, 0.155). $\tau$ with 95\% user-bootstrap
-CI; ``best'' = frequency with which the simulator, excluding its own policy, picks the observed best. $^\dagger$ First 100 users.}
+\caption{Recommender choice, KuaiRec (300 users). Observed values: greedy DeepFM 0.155 (best), info-matched 0.154, BPR-MF 0.118,
+LightGCN 0.116, SASRec 0.106, most-popular 0.101, LLM-built 0.024--0.059, random 0.044, play-count popularity 0.033. $\tau$ with
+95\% user-bootstrap CI; ``best'' = frequency with which the simulator, excluding its own recommender, picks the observed best.
+$^\dagger$ First 100 users (full menu 26 recommenders).}
 \label{tab:policy}
 \small
 \resizebox{\columnwidth}{!}{%
@@ -269,36 +294,42 @@ CI; ``best'' = frequency with which the simulator, excluding its own policy, pic
  & \multicolumn{3}{c}{full menu (Q3)} & \multicolumn{2}{c}{neutral menu (Q2)} \\
 Simulator & $\tau$ & regret & best & $\tau$ & regret \\
 \midrule
-Trained DeepFM & 0.87 [0.73, 0.92] & 0.000 & 0.09$^*$ & 0.87 & 0.000 \\
-Trained MF & 0.85 [0.74, 0.91] & 0.006 & 0.49 & 0.73 & 0.006 \\
-Trained two-tower & 0.81 [0.69, 0.85] & 0.031 & 0.44 & 0.47 & 0.031 \\
-Info-matched trained & 0.85 [0.72, 0.90] & 0.000 & 0.88 & 0.87 & 0.000 \\
-Fine-tuned Qwen2.5-3B & 0.88 [0.75, 0.90] & 0.006 & 0.48 & 0.87 & 0.000 \\
+Trained DeepFM & 0.91 [0.83, 0.94] & 0.000 & 0.09$^*$ & 0.91 & 0.000 \\
+Trained MF & 0.89 [0.82, 0.93] & 0.006 & 0.49 & 0.82 & 0.006 \\
+Trained two-tower & 0.86 [0.77, 0.89] & 0.031 & 0.44 & 0.78 & 0.031 \\
+Info-matched trained & 0.89 [0.80, 0.92] & 0.000 & 0.88 & 0.82 & 0.000 \\
+Fine-tuned Qwen2.5-3B & 0.90 [0.81, 0.92] & 0.006 & 0.48 & 0.82 & 0.000 \\
 \midrule
-Qwen2.5-7B & $-$0.62 [$-$0.69, $-$0.50] & 0.131 & 0.00 & $-$0.33 & 0.111 \\
-\quad variants (enjoy, 0--100, few-shot) & $-$0.65 to $-$0.53 & 0.12--0.13 & 0.00 & -- & -- \\
-Qwen2.5-3B & $-$0.34 [$-$0.43, $-$0.22] & 0.103 & 0.00 & $-$0.60 & 0.122 \\
-Yi-1.5-9B & $-$0.28 [$-$0.40, $-$0.22] & 0.119 & 0.00 & 0.07 & 0.031 \\
-InternLM2.5-7B & $-$0.26 [$-$0.35, $-$0.16] & 0.114 & 0.00 & 0.60 & 0.006 \\
-Profile-then-judge 7B / 32B & $-$0.60 / $-$0.21 & 0.123 / 0.100 & 0.00 & $-$0.87 / 0.47 & 0.111 / 0.031 \\
-Qwen2.5-7B + platform statistics$^\ddagger$ & $-$0.29 [$-$0.41, $-$0.23] & 0.095 & -- & 1.00 & 0.000 \\
-Qwen2.5-32B + platform statistics$^{\dagger\ddagger}$ & 0.07 [$-$0.07, 0.16] & 0.097 & -- & 0.60 & 0.000 \\
-Qwen2.5-32B$^\dagger$ (3 prompts) & $-$0.10 to $-$0.02 & 0.09--0.11 & 0.00 & 0.47--0.73 & 0.006 \\
+Qwen2.5-7B & $-$0.60 [$-$0.64, $-$0.52] & 0.131 & 0.00 & $-$0.33 & 0.111 \\
+\quad variants (enjoy, 0--100, few-shot) & $-$0.58 to $-$0.53 & 0.12--0.13 & 0.00 & $-$0.29 to $-$0.16 & 0.111 \\
+Qwen2.5-3B & $-$0.43 [$-$0.47, $-$0.35] & 0.103 & 0.00 & $-$0.29 & 0.038 \\
+Yi-1.5-9B & $-$0.33 [$-$0.40, $-$0.29] & 0.119 & 0.00 & 0.11 & 0.038 \\
+InternLM2.5-7B & $-$0.32 [$-$0.38, $-$0.25] & 0.114 & 0.00 & 0.38 & 0.038 \\
+Profile-then-judge 7B / 32B & $-$0.58 / $-$0.12 & 0.123 / 0.100 & 0.00 & $-$0.33 / 0.38 & 0.111 / 0.038 \\
+Qwen2.5-7B + platform statistics & $-$0.39 [$-$0.46, $-$0.32] & 0.095 & 0.00 & 0.20 & 0.038 \\
+Qwen2.5-32B$^\dagger$ (3 prompts) & $-$0.19 to $-$0.09 & 0.09--0.11 & 0.00 & 0.38--0.51 & 0.029--0.035 \\
+Qwen2.5-32B + platform statistics$^\dagger$ & $-$0.09 [$-$0.19, $-$0.02] & 0.097 & 0.00 & 0.64 & 0.006 \\
 \bottomrule
 \end{tabular}}
-\vspace{2pt}{\footnotesize $^*$ DeepFM's own policy is the observed best, so excluding it leaves DeepFM choosing among near-ties
-(MF, fine-tuned, info-matched; observed values 0.149--0.154). $^\ddagger$ Menu extended by the policy built from this variant.}
+\vspace{2pt}{\footnotesize $^*$ DeepFM's own recommender is the observed best, so excluding it leaves DeepFM choosing among near-ties
+(MF, fine-tuned, info-matched; observed values 0.149--0.154).}
 \end{table}
-Trained simulators, the information-matched model and the fine-tuned LLM order the seventeen policies like real responses do
-($\tau$ 0.81--0.88) and choose policies within 0.03 of the best (Table~\ref{tab:policy}). Every zero-shot LLM ranks the full menu
-inversely ($\tau$ from $-0.65$ to $-0.02$): by construction a simulator scores its own greedy policy highly, and the LLMs also
-score each other's policies highly, whereas real users like the items of LLM-built policies 2.4--5.5\% of the time, around the
-4.4\% of random selection and far below the best policy's 15.5\%. The resulting regret is 0.10--0.13 (paired CIs of the value gap
-all above 0.08); no zero-shot configuration picks the best policy in any bootstrap resample.
+Trained simulators, the information-matched model and the fine-tuned LLM order the 22 recommenders like real responses do
+($\tau$ 0.86--0.91) and choose recommenders within 0.03 of the best (Table~\ref{tab:policy}). Every zero-shot LLM ranks the full
+menu inversely or at chance ($\tau$ from $-0.60$ to $-0.09$; $-0.12$ [$-0.19$, 0.00] for the 32B profile prompt) and chooses its
+own greedy recommender: by construction a simulator scores its own greedy list highly, and the LLMs also score each other's lists
+above the named recommenders, whereas real users like the items of LLM-built recommenders 2.4--5.9\% of the time, around the 4.4\%
+of random selection, against 10.1--11.8\% for the named recommenders and 15.5\% for the best. The resulting regret is 0.09--0.13;
+no zero-shot configuration picks the best recommender in any bootstrap resample. Adding the named recommenders leaves every
+full-menu choice unchanged.
 
-On the neutral menu (Q2), the 32B model chooses reasonably ($\tau$ 0.47--0.73, regret 0.006), whereas the 7B and 3B Qwen models still
-rank inversely. InternLM2.5 and Yi-1.5 also choose well on the full 200-video pool, but Sec.~\ref{sec:robust} shows that this
-depends on the candidate draw.
+\textbf{Q2.} The neutral menu contains no LLM-built recommender. Here no zero-shot LLM picks the best. The 32B prompts, the
+profile prompt, InternLM2.5, Yi-1.5 and Qwen2.5-3B rank the menu weakly to moderately positively ($\tau$ up to 0.51) but pick a
+named collaborative-filtering recommender (LightGCN or BPR-MF; regret 0.029--0.038) over the better simulator-built ones; the 7B
+prompts pick random selection (regret 0.111). Only the 32B model with platform statistics comes close (regret 0.006). On the
+six-recommender neutral menu without the named recommenders, the 32B model and InternLM2.5 had appeared near-optimal (regret
+0.006--0.031); that impression depended on a menu without competitive alternatives. Re-training the named recommenders from
+two other seeds changes no full-menu regret and moves neutral-menu regrets by at most 0.015.
 
 \subsection{Optimisation strength}\label{sec:sweep}
 \begin{figure*}[t]
@@ -311,20 +342,22 @@ To move from a menu-dependent observation to a controlled one, we vary how stron
 simulator, policies rank items by $(1-\alpha)$ times the popularity rank plus $\alpha$ times the simulator's rank, for
 $\alpha\in\{0,0.1,\dots,1\}$, on identical candidates (Fig.~\ref{fig:sweep}). For trained simulators, the fine-tuned LLM and the
 information-matched model, observed value rises from 0.033 (popularity) to 0.12--0.16 as $\alpha\to1$, and their calibrated
-estimates rise with it (estimate minus observed between $-0.03$ and $+0.03$). For zero-shot LLMs, observed value stays between
-0.024 and 0.055 at every $\alpha$, near popularity and random. Their calibrated estimates also stay close to the base rate (error
-within $\pm0.017$), because after calibration their scores are almost constant (standard deviation 0.001--0.006 against 0.06 for
+estimates rise with it (estimate minus observed between $-0.03$ and $+0.03$). For zero-shot LLMs, including the platform-statistics prompt, observed value stays between
+0.021 and 0.061 at every $\alpha>0$, near popularity and random. Their calibrated estimates also stay close to the base rate (error
+within $\pm0.021$), because after calibration their scores are almost constant (standard deviation 0.001--0.006 against 0.06 for
 DeepFM). The failure is therefore not that the LLM's estimate rises while real engagement falls; it is that the LLM cannot
 distinguish good from bad selections, while its raw scores are miscalibrated by an order of magnitude (mean 0.14--0.68 vs 0.04).
 
 \textbf{Practitioner rule.} A practitioner tunes $\alpha$ by the simulator's estimate. Choosing $\alpha$ on a random half of users
 and evaluating on the other half, trained simulators lose 0--0.04 against the best tested policy, the information-matched model
 0.005 and the fine-tuned LLM 0.012, whereas every zero-shot LLM loses 0.09--0.13 (Qwen2.5-32B variants on 100 users: 0.09--0.13).
+The best tested recommender remains greedy DeepFM (0.155); the named recommenders (0.10--0.12 on the evaluation half) do not
+change these regrets.
 
 \subsection{Robustness to candidates and users}\label{sec:robust}
 \begin{table}[t]
-\caption{Policy choice over 20 random candidate pools per size (KuaiRec, 300 users): mean $\tau$, share of pools with $\tau<0$,
-mean regret. Full 200 = the single pool of Table~\ref{tab:policy}.}
+\caption{Recommender choice over 20 random candidate pools per size (KuaiRec, 300 users; menus include the named recommenders):
+mean $\tau$, share of pools with $\tau<0$, mean regret. Full 200 = the single pool of Table~\ref{tab:policy}.}
 \label{tab:robust}
 \small
 \resizebox{\columnwidth}{!}{%
@@ -332,35 +365,36 @@ mean regret. Full 200 = the single pool of Table~\ref{tab:policy}.}
 \toprule
 Menu & Simulator & 50 videos & 100 & 150 & 200 \\
 \midrule
-full & Trained MF / DeepFM & .83 / .83; 0\%; .002 & .86 / .88; 0\%; .003 & .84 / .84; 0\%; .004 & .85 / .87; --; .003 \\
- & Fine-tuned Qwen2.5-3B & .78; 0\%; .006 & .82; 0\%; .010 & .82; 0\%; .011 & .88; --; .006 \\
- & Qwen2.5-7B & $-$.64; 100\%; .079 & $-$.67; 100\%; .110 & $-$.64; 100\%; .122 & $-$.62; --; .131 \\
- & Yi-1.5-9B & $-$.39; 95\%; .065 & $-$.45; 95\%; .099 & $-$.40; 100\%; .112 & $-$.28; --; .119 \\
- & InternLM2.5-7B & $-$.43; 100\%; .067 & $-$.41; 100\%; .097 & $-$.33; 100\%; .106 & $-$.26; --; .114 \\
- & Qwen2.5-32B profile & .00; 45\%; .048 & $-$.14; 90\%; .080 & $-$.12; 75\%; .090 & $-$.21; --; .100 \\
+full & Trained MF / DeepFM & .88 / .88; 0\%; .002 & .90 / .92; 0\%; .003 & .88 / .89; 0\%; .004 & .89 / .91; --; .003 \\
+ & Fine-tuned Qwen2.5-3B & .85; 0\%; .006 & .88; 0\%; .010 & .87; 0\%; .011 & .90; --; .006 \\
+ & Qwen2.5-7B & $-$.63; 100\%; .079 & $-$.63; 100\%; .110 & $-$.59; 100\%; .122 & $-$.60; --; .131 \\
+ & Yi-1.5-9B & $-$.38; 95\%; .066 & $-$.44; 100\%; .099 & $-$.38; 100\%; .112 & $-$.33; --; .119 \\
+ & InternLM2.5-7B & $-$.48; 100\%; .067 & $-$.47; 100\%; .097 & $-$.40; 100\%; .106 & $-$.32; --; .114 \\
+ & Qwen2.5-32B profile & $-$.01; 50\%; .048 & $-$.13; 90\%; .080 & $-$.08; 75\%; .090 & $-$.12; --; .100 \\
 \midrule
-neutral & Fine-tuned Qwen2.5-3B & .76; 0\%; .002 & .86; 0\%; .001 & .94; 0\%; .000 & .87; --; .000 \\
- & Qwen2.5-7B & $-$.47; 100\%; .061 & $-$.40; 85\%; .090 & $-$.41; 95\%; .101 & $-$.33; --; .111 \\
- & Yi-1.5-9B & $-$.21; 70\%; .036 & $-$.23; 65\%; .052 & $-$.21; 70\%; .033 & .07; --; .031 \\
- & InternLM2.5-7B & $-$.08; 55\%; .036 & $-$.02; 50\%; .053 & .13; 40\%; .024 & .60; --; .006 \\
- & Qwen2.5-32B profile & .55; 5\%; .003 & .41; 5\%; .016 & .43; 0\%; .025 & .47; --; .031 \\
- & Qwen2.5-32B base$^\dagger$ & .29; 20\%; .018 & .49; 0\%; .008 & .67; 0\%; .002 & .60; --; .006 \\
+neutral & Fine-tuned Qwen2.5-3B & .85; 0\%; .002 & .93; 0\%; .001 & .91; 0\%; .000 & .82; --; .000 \\
+ & Qwen2.5-7B & $-$.47; 95\%; .061 & $-$.26; 75\%; .090 & $-$.26; 90\%; .101 & $-$.33; --; .111 \\
+ & Yi-1.5-9B & $-$.07; 55\%; .032 & $-$.07; 55\%; .032 & .02; 45\%; .030 & .11; --; .038 \\
+ & InternLM2.5-7B & $-$.13; 65\%; .034 & $-$.15; 70\%; .053 & .06; 45\%; .029 & .38; --; .038 \\
+ & Qwen2.5-32B profile & .45; 0\%; .011 & .37; 0\%; .022 & .38; 0\%; .030 & .38; --; .038 \\
+ & Qwen2.5-32B base$^\dagger$ & .19; 20\%; .023 & .34; 10\%; .014 & .57; 0\%; .016 & .47; --; .035 \\
 \bottomrule
 \end{tabular}}
 \vspace{2pt}{\footnotesize $^\dagger$ First 100 users, 10 pools per size.}
 \end{table}
-We repeated the policy analysis on 20 independently drawn candidate pools of 50, 100 and 150 videos (Table~\ref{tab:robust}; 100-user
+We repeated the recommender-choice analysis on 20 independently drawn candidate pools of 50, 100 and 150 videos (Table~\ref{tab:robust}; 100-user
 results with the 32B models in the released tables). Three results persist in every pool size: trained simulators and the
-fine-tuned LLM have $\tau\ge0.74$ and regret $\le0.014$; zero-shot 7B--9B LLMs rank the full menu inversely in 95--100\% of pools;
-and the 32B model chooses well on the neutral menu in nearly all pools. One result does not persist: the good neutral-menu choices
-of InternLM2.5 and Yi-1.5 on the 200-video pool occur in only 30--60\% of smaller pools and should be attributed to the draw.
+fine-tuned LLM have mean $\tau\ge0.82$, $\tau>0.5$ in every pool and regret $\le0.021$; zero-shot 7B--9B LLMs rank the full menu inversely in 95--100\% of pools;
+and the 32B model ranks the neutral menu positively in nearly all pools while still not choosing the best (mean regret
+0.011--0.038). The positive neutral-menu ranking of InternLM2.5 and Yi-1.5 on the 200-video pool occurs in only 30--55\% of smaller
+pools and should be attributed to the draw.
 Variation from training seeds is an order of magnitude smaller than from users (AUC s.d.\ about 0.001 across seeds vs 0.009 across
 user bootstraps and 0.006 across 100-video candidate draws).
 
 \section{Behavioural Supervision}\label{sec:ft}
 Fine-tuning Qwen2.5-3B on 8,000 logged interactions lifts AUC from 0.481 to 0.796 in the same prompt format (paired gain 0.316
-[0.285, 0.345]; 0.750 within duration bins), and repairs the decisions: $\tau$ 0.88 on the full menu, regret 0.006 (value gap to the
-best policy 0.006 [$-0.004$, 0.015]), 0.012 under the practitioner rule, and $\tau\ge0.76$ in every candidate pool. Its raw engagement
+[0.285, 0.345]; 0.750 within duration bins), and repairs the decisions: $\tau$ 0.90 on the full menu, regret 0.006 (value gap to the
+best policy 0.006 [$-0.004$, 0.015]), 0.012 under the practitioner rule, and $\tau\ge0.51$ (mean $\ge0.82$) in every candidate pool. Its raw engagement
 level is wrong because training was balanced (mean 0.24 vs 0.04; ECE 0.20); cross-fitted Platt scaling restores it (mean 0.042,
 ECE 0.006) without changing rankings. Behavioural data, not the LLM's prior, makes the simulator decision-valid here. Whether an
 LLM is more data-efficient than the information-matched model would require matched training sets, which we did not run; we
@@ -370,7 +404,8 @@ make no claim either way.
 \begin{table}[t]
 \caption{New items. 100 of the 200 candidate videos (seeded) were removed from all logs (309,722 rows) before retraining;
 their captions, categories and tags remain. AUC, within-user AUC, and regret of each simulator's choice from the full menu
-built on the 100 new (or 100 known) candidates. Zero-shot LLM scores are unaffected by the removal.}
+built on the 100 new (or 100 known) candidates; the menu includes BPR-MF, LightGCN, SASRec and most-popular retrained without the
+new videos. Zero-shot LLM scores are unaffected by the removal.}
 \label{tab:cold}
 \small
 \resizebox{\columnwidth}{!}{%
@@ -383,7 +418,7 @@ Trained MF & 0.691 & 0.498 & 0.087 & 0.814 & 0.741 & 0.003 \\
 Trained DeepFM & 0.757 & 0.579 & 0.076 & 0.826 & 0.745 & 0.000 \\
 Trained two-tower & 0.739 & 0.583 & 0.078 & 0.805 & 0.733 & 0.019 \\
 Info-matched trained (no IDs) & \textbf{0.817} & \textbf{0.759} & \textbf{0.000} & 0.804 & 0.726 & 0.010 \\
-Fine-tuned Qwen2.5-3B & \pend{} & \pend{} & \pend{} & \pend{} & \pend{} & \pend{} \\
+Fine-tuned Qwen2.5-3B & 0.801 & 0.738 & 0.009 & 0.796 & 0.702 & 0.013 \\
 \midrule
 Zero-shot LLMs (range over 7 configurations) & 0.40--0.61 & 0.45--0.60 & 0.075--0.111 & 0.37--0.59 & 0.43--0.56 & 0.079--0.103 \\
 \bottomrule
@@ -392,10 +427,15 @@ Zero-shot LLMs (range over 7 configurations) & 0.40--0.61 & 0.45--0.60 & 0.075--
 LLM simulators are often motivated by items without interaction history. We simulate new uploads by removing 100 of the 200
 candidate videos from all logs and retraining every trained simulator (Table~\ref{tab:cold}). ID-based simulators lose most of
 their within-user discrimination on new videos (MF 0.498, DeepFM 0.579) and their recommender choices degrade from near-zero
-regret on known videos to 0.076--0.087. Zero-shot LLMs do not fill the gap: they are as weak on new videos as elsewhere. The
+regret on known videos to 0.076--0.087. The named recommenders, also ID-based, fall to the level of random selection on new
+videos (like rate 0.028--0.043 vs 0.046), whereas greedy lists of the information-matched model and the fine-tuned LLM reach
+0.133 and 0.125. Zero-shot LLMs do not fill the gap: they are as weak on new videos as elsewhere. The
 information-matched model, which reads the same caption, category and duration as the LLM but learned from logged behaviour,
 loses nothing (AUC 0.817 vs 0.818 when trained with the videos' logs) and chooses the best recommender. On new items, the decisive
-ingredient is content features combined with behavioural supervision; \pend{FT-cold: whether the fine-tuned LLM adds to this}.
+ingredient is content features combined with behavioural supervision. The LLM fine-tuned on logs without the new videos behaves
+the same way (AUC 0.801 vs 0.803 with them; regret 0.009) but does not exceed the information-matched model (paired AUC difference
+$-0.015$ [$-0.027$, $-0.002$]): the LLM's prior adds nothing measurable here beyond what a small trained model extracts from the
+same content.
 
 \section{Trained Simulators: Valid Choices, Wrong Levels}\label{sec:trained}
 \begin{table}[t]
@@ -451,7 +491,11 @@ Qwen2.5-32B / 7B / Phi-3.5-mini & 0.634 [0.603, 0.665] / 0.603 / 0.553 & 10.7\% 
 \end{table}
 On Coat's randomly assigned jackets, LLM AUCs overlap those of MF and the two-tower model, Yi-1.5-9B overlaps DeepFM, and popularity
 is the best per-user predictor (Table~\ref{tab:boundary}). With 5,275 training ratings and 16 items per user, these data show no clear
-gap, not equivalence. On MIND, Qwen2.5-32B ranks shown headlines about as well as our light trained models (a content-plus-CTR model
+gap, not equivalence. Recommender choice on Coat (top 3 of each user's 16 random jackets; menu of greedy recommenders of all
+eight simulators, BPR-MF and LightGCN trained on the self-selected ratings, popularity and random) has little room for error: every
+non-random recommender reaches a like rate of 0.24--0.29 (random 0.18). Trained simulators rank this menu positively ($\tau$
+0.58--0.76, CIs excluding 0) with regret $\le$0.022; each zero-shot LLM again chooses its own greedy recommender, with $\tau$
+around $-0.2$ (CIs including 0) and regret 0.018--0.053, a small cost because LLM-built lists are not bad on Coat. On MIND, Qwen2.5-32B ranks shown headlines about as well as our light trained models (a content-plus-CTR model
 and an NRMS-style encoder over frozen embeddings, trained on one week); end-to-end neural news recommenders report higher AUC, MIND
 impressions are not randomised, and MIND headlines may appear in pre-training data. We therefore restrict our decision-validity
 conclusions to short video. A plausible reading is that LLM priors suffice for deliberate, describable choices but not habitual
@@ -459,16 +503,19 @@ rewatching; the domains differ in too many respects to test it.
 
 \section{Discussion}
 \textbf{Implications.} (i) Validate a simulator on the decision it will make, including recommenders built from it; prediction
-metrics on held-out logs, believability or agreement between simulators do not establish this. (ii) Zero-shot open LLMs should not be
+metrics on held-out logs, believability or agreement between simulators do not establish this. The menu matters too: without
+competitive established recommenders, the 32B LLM appeared near-optimal on Q2. (ii) Zero-shot open LLMs should not be
 used to tune and evaluate short-video recommenders against themselves: in our audit this would have cost 9--13 points of engagement,
 and calibration does not help because the problem is discrimination. (iii) Behavioural supervision made a small LLM decision-valid;
 any advantage of LLM simulators is more likely to lie in flexibility (text, conversation, new items) than in replacing behavioural
 data. (iv) Even decision-valid trained simulators should not be trusted for engagement forecasts.
 
 \textbf{Limitations.} Responses are fixed and observed once; neither ground truth captures multi-step dynamics. Decision validity is
-measured on one short-video dataset with 300 users and 200 candidates per user (32B: 100 users). LLM results cover open models up to
-32B and a two-step profile prompt rather than memory agents; fine-tuning used one recipe on a 3B model. The menu and sweep use greedy
-and mixture policies; other optimisers may fail differently. Several analyses were added after first results and are labelled
+measured mainly on one short-video dataset with 300 users and 200 candidates per user (32B: 100 users); Coat's 16 random items per
+user leave little room to separate recommenders. LLM results cover open models up to
+32B and a two-step profile prompt rather than memory agents; fine-tuning used one recipe on a 3B model. The menus contain one-shot top-10 recommenders
+(four established ones, greedy and mixture policies); reinforcement-learning optimisers trained against a simulator may fail
+differently. Several analyses were added after first results and are labelled
 exploratory (Appendix~\ref{app:prereg}).
 
 \section{Conclusion}
@@ -531,9 +578,11 @@ Pre-registered before the corresponding runs (dated file in the release): H1--H5
 population fidelity, Coat, fine-tuning, profile-then-judge, MIND). Added after first results and exploratory: KuaiRand's label, the
 label-noise correction, probability-stratified detection, the popularity-adjusted outcome, the candidate-pool size analysis, addendum C
 (duration control, information-matched model, platform statistics, policy regret, shared-error sensitivity) and addendum D (neutral
-menu, optimisation-strength sweep, candidate-pool robustness, paired intervals, recalibration, protocol checks). Outcomes: H1 rejected
+menu, optimisation-strength sweep, candidate-pool robustness, paired intervals, recalibration, protocol checks), addendum E (new items)
+and addendum F (named recommenders on every menu; recommender choice on Coat), the latter recorded before the menus were re-run. Outcomes: H1 rejected
 on KuaiRec and supported on KuaiRand; H2 held on KuaiRec, reversed on KuaiRand and is not claimed; the H3 advantage of coverage signals
 disappeared after stratification; H5 penalties did not improve popularity-adjusted outcomes; fine-tuning used 3B instead of the
-planned 7B model.
+planned 7B model; with named recommenders on the neutral menu, the earlier near-optimal neutral-menu choices of the 32B model
+did not persist and are no longer claimed.
 
 \end{document}

@@ -19,7 +19,7 @@ from sklearn.metrics import roc_auc_score
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from c_analysis import load_sims, c4, ROOT, KR  # noqa: E402
+from c_analysis import load_sims, load_recs, c4, ROOT, KR  # noqa: E402
 
 ALPHAS = np.round(np.linspace(0, 1, 11), 2)
 
@@ -46,7 +46,7 @@ def slate_val(V, pol):
     return np.nanmean(np.take_along_axis(V, pol, 1), 1)          # per-user mean over the 10 selected
 
 
-def d1(Y, S, pop):
+def d1(Y, S, pop, recs=None):
     n = Y.shape[0]
     top10 = lambda M: np.argsort(-M, 1)[:, :10]
     Rp = rankpct(np.broadcast_to(pop[None, :], Y.shape).astype(float) + 1e-9 * np.random.default_rng(0).random(Y.shape))
@@ -71,14 +71,22 @@ def d1(Y, S, pop):
         out[k] = {"sweep": rows, "practitioner_alpha": float(ALPHAS[aA]), "practitioner_real_test_half": rows[aA]["realB"]}
     best = max(r["real"] for v in out.values() for r in v["sweep"])
     bestB = max(r["realB"] for v in out.values() for r in v["sweep"])
+    # addendum F: the named recommenders (BPR-MF, LightGCN, SASRec) are also available to the practitioner
+    named = {k: (float(np.nanmean(slate_val(Y, top10(v[:n])))), float(np.nanmean(slate_val(Y, top10(v[:n]))[B])))
+             for k, v in (recs or {}).items()}
+    for k, (r_all, r_B) in named.items():
+        best, bestB = max(best, r_all), max(bestB, r_B)
+    out["_named_recommenders"] = {k: {"real": a_, "realB": b_} for k, (a_, b_) in named.items()}
     for k in out:
+        if k.startswith("_"):
+            continue
         for r in out[k]["sweep"]:
             r["regret"] = best - r["real"]
         out[k]["practitioner_regret_test_half"] = bestB - out[k]["practitioner_real_test_half"]
     return out, best
 
 
-def d2(Y, S, pop, sizes=(50, 100, 150), draws=20, B=200):
+def d2(Y, S, pop, sizes=(50, 100, 150), draws=20, B=200, recs=None):
     rng = np.random.default_rng(3)
     neutral = [k for k in S if k.startswith("Trained")]
     res = {}
@@ -88,6 +96,7 @@ def d2(Y, S, pop, sizes=(50, 100, 150), draws=20, B=200):
             for dr in range(draws if m < 200 else 1):
                 idx = np.sort(rng.choice(200, m, replace=False)) if m < 200 else np.arange(200)
                 r = c4(Y[:, idx], {k: v[:, idx] for k, v in S.items()}, pop=pop[idx], B=B, seed=dr,
+                       recs={k: v[:Y.shape[0], idx] for k, v in (recs or {}).items()},
                        policy_from=neutral if menu == "neutral" else None)
                 for k, v in r["simulators"].items():
                     acc[k]["tau"].append(v["full_set"]["tau"]); acc[k]["regret"].append(v["full_set"]["regret"])
@@ -177,23 +186,28 @@ def main():
     big = pd.read_csv(os.path.join(KR, "big_matrix.csv"), usecols=["video_id"])
     pop = big.video_id.value_counts().reindex(items).fillna(0).values.astype(float)
     out = {}
-    out["D1"], best = d1(Y, S, pop)
+    R = load_recs("warm", 0)
+    out["D1"], best = d1(Y, S, pop, recs=R)
     S100all = {**{k: v[:100] for k, v in S.items()}, **S100}
-    out["D1_100"], best100 = d1(Y[:100], S100all, pop)
+    out["D1_100"], best100 = d1(Y[:100], S100all, pop, recs=R)
     fig_sweep(out["D1"], best, os.path.join(HERE, "..", "paper_b", "figures", "opt_sweep.pdf"))
     out["D3"] = d3(Y, S, S100, pop)
     if "--skip-d2" not in sys.argv:
-        out["D2"] = d2(Y, S, pop)
-        out["D2_100"] = d2(Y[:100], S100all, pop, draws=10)
+        R = load_recs("warm", 0)
+        out["D2"] = d2(Y, S, pop, recs=R)
+        out["D2_100"] = d2(Y[:100], S100all, pop, draws=10, recs=R)
     json.dump(out, open(os.path.join(ROOT, "D_decision.json"), "w"), indent=1)
     print(f"D1 best tested real value {best:.3f}")
+    print("  named recommenders:", out["D1"].get("_named_recommenders"))
     for k, v in out["D1"].items():
+        if k.startswith("_"):
+            continue
         sw = v["sweep"]
         print(f"  {k:38s} a=0 real {sw[0]['real']:.3f} | a=.5 est {sw[5]['est']:.3f} real {sw[5]['real']:.3f} | a=1 est {sw[-1]['est']:.3f} "
               f"real {sw[-1]['real']:.3f} err {sw[-1]['error']:+.3f} ov {sw[-1]['overlap_pop']:.2f} | practitioner a={v['practitioner_alpha']} regret {v['practitioner_regret_test_half']:.3f}")
     print("D1_100 (32B):")
     for k, v in out["D1_100"].items():
-        if "32B" in k:
+        if "32B" in k and not k.startswith("_"):
             sw = v["sweep"]
             print(f"  {k:38s} a=1 est {sw[-1]['est']:.3f} real {sw[-1]['real']:.3f} | practitioner a={v['practitioner_alpha']} regret {v['practitioner_regret_test_half']:.3f}")
     print("D3", json.dumps(out["D3"]["finetune_gain"]), json.dumps(out["D3"]["variation_sources"]))
