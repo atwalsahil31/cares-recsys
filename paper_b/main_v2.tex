@@ -1,0 +1,515 @@
+\documentclass[sigconf,review,anonymous]{acmart}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{amsmath}
+\newcommand{\pend}[1]{\textcolor{red}{[#1]}}
+\settopmatter{printacmref=false}
+\setcopyright{none}
+\renewcommand\footnotetextcopyrightpermission[1]{}
+\acmConference[Submitted]{}{}{}
+\acmISBN{}
+\acmDOI{}
+
+\begin{document}
+\title{Can Open LLM Agents Stand In for Real Users? A Ground-Truth Audit of Recommender User Simulators}
+
+\author{Anonymous Author(s)}
+\affiliation{\institution{Anonymous Institution}\country{}}
+
+\begin{abstract}
+Recommender systems are increasingly developed against simulated users: learned user models that drive offline
+reinforcement learning, and LLM agents proposed as substitutes for A/B tests. Whether simulators reproduce real responses
+to items users were never shown is rarely checked, because such responses are normally unobserved. We audit both kinds of
+simulator against observed responses to unshown items in KuaiRec (a nearly fully observed matrix), KuaiRand and Coat
+(randomised exposure), with real news impressions (MIND) as a supporting domain. On short-video data, zero-shot open LLMs
+(3B--32B, several prompts and a profile-then-judge variant) score at or below chance to modestly above it (AUC 0.39--0.60),
+far below trained simulators (0.82--0.85) and below a trained model given exactly the information in the LLM prompt (0.81).
+Simulators are used to choose policies; recommenders built from zero-shot LLM predictions and approved by the same LLMs
+lose 9--13 points of real engagement against the best policy. Fine-tuning a 3B model on the logs closes most of the gap
+(AUC 0.80, regret $\le$0.01). On Coat and MIND we find no clear gap between LLMs and the tested trained baselines. Trained
+simulators err on the items policies select, with a sign that differs between datasets; log-based validation does not show
+it, and the tested uncertainty signals add little beyond the predicted probability.
+\end{abstract}
+
+\keywords{recommender systems, user simulation, LLM agents, offline evaluation, offline reinforcement learning}
+\maketitle
+
+\section{Introduction}
+Live experiments are the gold standard for evaluating recommender systems, but they are slow, costly and risky. Two
+families of simulators are used to avoid them. \emph{Learned user models} trained on interaction logs act as the
+environment for offline reinforcement learning (RL) of recommendation policies~\cite{gao2023dorl,zhang2024roler,gao2023cirs}
+and as engines of research simulators~\cite{ie2019recsim,zhao2023kuaisim}. More recently, \emph{LLM agents} prompted with a
+user's history have been proposed as cheap stand-ins for real users, up to replacing A/B
+tests~\cite{wang2023recagent,zhang2024agent4rec,bougie2025simuser,wei2025mirroring}.
+
+Both rely on a premise that is rarely tested: that the simulator's response to an item the user was never shown matches
+what the user would have done. Validation usually uses held-out logs, which contain only items the logging policy chose to
+show, or human believability ratings. Deciding between recommenders requires responses to the items a new policy would
+select, which logs do not contain.
+
+We evaluate simulators where such responses are observed. KuaiRec~\cite{gao2022kuairec} records the responses of 1,411
+users to 99.6\% of 3,327 short videos; KuaiRand~\cite{gao2022kuairand} records responses to videos inserted at random;
+Coat~\cite{schnabel2016recommendations} records ratings of randomly assigned items; MIND~\cite{wu2020mind} adds real news
+impressions. On these we compare three trained simulator families (five seeds, bootstrap ensembles), zero-shot open LLMs
+from four families (3B--32B) with prompt variants, a profile-then-judge variant, an LLM given platform statistics, an LLM
+fine-tuned on the logs, and an information-matched trained baseline.
+
+\textbf{Scope of the claims.} (i) Ground truth here is \emph{observed responses to recorded user--item pairs}; we evaluate
+single top-10 selections under these fixed responses, not behaviour under a deployed policy with order effects, repeated
+exposure or changing preferences. (ii) LLM results concern \emph{open} models up to 32B, zero-shot unless stated; the
+fine-tuning result uses one recipe on a 3B model. (iii) KuaiRec, KuaiRand and Coat provide observed responses to unshown
+items; MIND impressions are not randomised and serve as supporting evidence. (iv) Uncertainty results concern the tested
+signals in static selection, not sequential offline RL.
+
+\textbf{Findings.}
+(1) Zero-shot open LLMs predict short-video responses at or below chance to modestly above it, also within duration bins,
+while a trained model given only the information in their prompt predicts well (Sec.~\ref{sec:llm}).
+(2) Recommenders optimised against a zero-shot LLM simulator are rated highly by it and lose 9--13 points of real
+engagement; trained simulators and a fine-tuned LLM choose policies with near-zero regret (Sec.~\ref{sec:policy}).
+(3) On Coat and MIND the LLMs show no clear gap to the tested trained baselines (Sec.~\ref{sec:domain}).
+(4) Trained simulators are miscalibrated on the items policies select, with a sign that differs between datasets;
+log-based validation does not reveal it, most of the systematic error is shared across models, and the tested uncertainty
+signals add little failure-detection value beyond the predicted probability (Sec.~\ref{sec:learned}).
+
+\textbf{Contributions.} A protocol for auditing recommender simulators against observed responses on the items policies
+select; to our knowledge the first audit of LLM user simulators side by side with trained simulators against fully observed
+or randomised-exposure responses; controls for label definition, duration, information access, label noise and popularity;
+and code with a dated pre-registration.
+
+\section{Related Work}
+\textbf{LLM user simulators.} Generative agents with profiles and memory simulate users for recommender
+evaluation~\cite{wang2023recagent,zhang2024agent4rec,bougie2025simuser}; preference-aligned fine-tuning improves agreement
+with logged choices~\cite{wei2025mirroring}. Validation is mostly against held-out logs or human judgements. In
+conversational recommendation, LLM simulators over-mention popular items and personalise poorly~\cite{yoon2024evaluating},
+and simulator design flaws inflate evaluation results~\cite{zhu2024reliable}. ARES~\cite{su2026ares} shows that the choice
+of LLM backbone explains more outcome variance than the recommender under test and flips about 20\% of simulated A/B
+winners on MovieLens-1M; its verdicts are compared across backbones, not with real users. LLM simulators over-estimate
+engagement on real behaviour traces~\cite{omnibehavior2026}, rarely quit when real customers would~\cite{simcustomers2026},
+and share biases that disagreement between simulators cannot reveal~\cite{zerhoudi2026wrong}. When LLM agents are
+themselves the users, personalisation collapses towards popularity~\cite{li2026moltbook}. UserMirrorer uses KuaiRec's logged
+interactions with synthetic candidate lists~\cite{wei2025mirroring}; we use its fully observed matrix.
+
+\textbf{Learned simulators and offline RL.} Model-based offline RL penalises rewards with the uncertainty of a learned
+model~\cite{yu2020mopo,kidambi2020morel}; DORL adapts this to recommendation with an entropy term against the Matthew
+effect~\cite{gao2023dorl}, and ROLeR replaces ensemble uncertainty with nearest-neighbour distances~\cite{zhang2024roler},
+noting that DORL's reward predictions on KuaiRec are inaccurate. These works evaluate policies, not the uncertainty signals.
+In continuous control, uncertainty heuristics correlate imperfectly with model error~\cite{lu2022revisiting}.
+
+\textbf{Selection, calibration and uncertainty.} Choosing the option with the highest estimate overestimates its value (the
+optimizer's curse~\cite{smith2006optimizer}); in recommendation, the maximum is overestimated~\cite{fan2023calibration} and
+top-ranked predictions are miscalibrated~\cite{sato2024calibrating}. Conformal guarantees~\cite{angelopoulos2021gentle} assume
+exchangeability, which selection by predicted value breaks~\cite{jin2023selection}. Coscrato and Bridge compare uncertainty
+estimators for rating prediction on logged data and find ensembles least informative for top-$n$
+recommendation~\cite{coscrato2023uncertainty}. Our contribution here is the size of these effects for recommender simulators,
+measured against observed responses to unexposed pairs.
+
+\section{Setup}\label{sec:setup}
+\subsection{Data and estimands}
+\begin{table}[t]
+\caption{Data. ``GT'' = ground-truth responses used for evaluation; positive rates refer to the stated set.}
+\label{tab:data}
+\small
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{llll}
+\toprule
+ & Training (logs) & Ground truth & Label (positive rate) \\
+\midrule
+KuaiRec & big matrix before time $t_{80}$: 10.0M & small matrix: 1,411 users $\times$ 3,327 videos, & watch ratio $\ge 2$ \\
+ & (7,176 users, 10,728 videos) & 99.6\% observed; test 988 / dev 423 users & (4.65\% GT; 7.5\% logs) \\
+KuaiRand & standard logs: 1.15M & random-exposure log: 4,000 users ($\ge$30 each), & long view \\
+ & (759 GT pairs removed) & 7,517 videos; test 2,800 / dev 1,200 & (8.5\% GT; 33.7\% logs) \\
+Coat & self-selected ratings: 5,275 & 16 randomly assigned jackets per user: & rating $\ge 4$ \\
+ & (366 GT pairs removed) & 290 users, 4,640 pairs & (18.5\% GT; 27.3\% logs) \\
+MIND & 6 days of impressions & last day: 300 impressions, 13,451 shown & click \\
+ & & headlines (\emph{not randomised}) & (3.7\%) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+Table~\ref{tab:data} summarises the data. In KuaiRec the big matrix contains no interaction between small-matrix users and
+small-matrix videos, so every ground-truth pair is unseen by every simulator. A robustness label for KuaiRec, \emph{long view}
+(played $\ge$18\,s or completely), matches KuaiRand's label. For KuaiRand, watch ratio $\ge 2$ is too rare (0.3\%) to
+evaluate. Unobserved entries (0.4\% in KuaiRec) are excluded from every average; on KuaiRand and Coat, policies may select
+only items with observed responses for the user. LLM comparisons on KuaiRec use 300 test users $\times$ 200 random videos
+(59,751 observed pairs; positive rate 4.1\%); the 32B models were run on the first 100 of these users, and every comparison
+involving them uses those 100 users for all simulators. Dev users are used only to calibrate scores where stated
+(Platt scaling, two-fold over users for the LLM subset); all reported test numbers are on test users.
+
+\textbf{Estimands.} For a top-10 policy $\pi$ and test users $U$, the \emph{real value} is
+$V(\pi)=\frac{1}{|U|}\sum_{u\in U}\frac{1}{|S_u|}\sum_{i\in S_u} y_{ui}$, where $S_u$ are the selected items with observed
+response $y_{ui}\in\{0,1\}$. A simulator's \emph{estimated value} replaces $y_{ui}$ by its (calibrated) predicted probability.
+The \emph{regret} of a simulator is $\max_\pi V(\pi)-V(\hat\pi)$, where $\hat\pi$ maximises its estimated value.
+
+\subsection{Simulators}
+\begin{table}[t]
+\caption{Information available to each simulator at prediction time.}
+\label{tab:info}
+\small
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+ & IDs & interaction logs & user/video & user's liked & caption, category, \\
+ & & (training) & features & history & duration \\
+\midrule
+Trained MF & \checkmark & all & -- & -- & -- \\
+Trained DeepFM & \checkmark & all & \checkmark & -- & categories \\
+Trained two-tower & \checkmark & all & categories & 50 & categories \\
+Info-matched trained (no IDs) & -- & sample (80k) & -- & 20 & \checkmark \\
+Zero-shot LLM & -- & -- & -- & 20 (10 for 3B) & \checkmark \\
+\quad + platform statistics & -- & rates only & -- & 20 & \checkmark \\
+Fine-tuned LLM (3B) & -- & 8k (training) & -- & 10 & \checkmark \\
+\bottomrule
+\end{tabular}}
+\end{table}
+\textbf{Trained.} Logistic matrix factorisation, DeepFM with user and video features, and a two-tower model encoding the
+user's earlier liked videos (Table~\ref{tab:info}), each trained with binary cross-entropy and early stopping on a later
+logged window. For each of five seeds we train five members; member 1 on all data and members 2--5 on Poisson bootstrap
+resamples. The ensemble mean of members 1--4 is the simulator's prediction, member 5 (held out) gives the ``practitioner's''
+estimate of a selected slate, and results are averaged over seeds.
+\textbf{Information-matched trained baseline.} Gradient-boosted trees with no user or item IDs, using only the content of
+the LLM prompt: candidate duration and category, mean duration and category overlap of the user's 20 most recent rewatched
+videos, and the mean and maximum cosine similarity between the candidate's caption and the history captions
+(multilingual MiniLM embeddings). It is trained on 80,000 logged interactions with histories strictly before each
+interaction.
+\textbf{Zero-shot LLMs.} Qwen2.5-3B/7B/32B-Instruct (32B as AWQ)~\cite{qwen2025qwen25}, Yi-1.5-9B-Chat and
+InternLM2.5-7B-Chat, chosen because KuaiRec captions are Chinese; Phi-3.5-mini is added for English MIND. Prompts are in
+English with original captions (Appendix~\ref{app:prompts}); the base prompt asks whether the user will watch the new video
+\emph{at least twice through}, the exact label. The score is $P(\text{Yes})/(P(\text{Yes})+P(\text{No}))$ from next-token
+log-probabilities (top-20; no missing cases). Pre-specified variants ask about enjoyment, ask for a 0--100 likelihood, or
+show 15 rewatched and 15 skipped videos. The profile-then-judge variant first writes a taste profile, then judges from it;
+it is a two-step prompt, not a memory agent. The platform-statistics variant adds the user's own rewatch rate and the
+video's smoothed rewatch rate from the training logs.
+\textbf{Fine-tuned LLM.} Qwen2.5-3B-Instruct with LoRA (rank 16, 4-bit base, one epoch, learning rate $10^{-4}$, effective
+batch 16) on 8,000 balanced logged interactions with 10-video histories strictly before each interaction; it is compared
+with the same model zero-shot in the same format. A 7B model did not fit QLoRA training on a 16\,GB GPU.
+
+\subsection{Measures}
+\textbf{Item level.} AUC over observed pairs, per-user AUC, and AUC within quintiles of video duration (pooled pairs,
+weighted by bin size). \textbf{Policy level.} Fifteen top-10 policies on the 300-user subset: greedy by each simulator,
+popularity and random; we report Kendall $\tau$ between real and estimated values, regret, and the frequency with which a
+simulator's choice is the real best, over 1,000 user bootstraps, for (a) the full set and (b) a neutral set of policies
+built only from trained simulators plus popularity and random. \textbf{Population level.} Mean predicted probability,
+share of scores above 0.5, per-user rate distribution and category preferences.
+\textbf{Trained simulators.} (i) Miscalibration of a selected slate: held-out-member prediction minus real value.
+(ii) Split conformal intervals for the individual binary response: nonconformity $|y-\hat p|$ on 1M logged validation
+pairs, $q$ its 90\% quantile, interval $[\hat p-q,\hat p+q]$; coverage is the share of evaluated (user, item) pairs with
+$|y-\hat p|\le q$, among random test pairs or among selected ones. (iii) Shared systematic error (Sec.~\ref{sec:learned}).
+(iv) Failure detection: on selected pairs, a failure is $y=0$; we report the AUROC of each uncertainty signal for failure
+within deciles of $\hat p$ (weighted average), so that signals are credited only for information beyond the prediction.
+\textbf{Statistics.} User-level bootstrap (1,000 resamples) for all intervals; seed variation is reported separately. The
+pre-registered hypotheses (H1, H2 and the addenda in Appendix~\ref{app:prereg}) were tested with Holm correction; other
+comparisons are descriptive and not corrected for multiplicity.
+
+\section{Item-Level Prediction on Short Video}\label{sec:llm}
+\begin{table}[t]
+\caption{KuaiRec, 300 test users $\times$ 200 videos (positive rate 4.1\%). AUC with 95\% user-bootstrap CI;
+``bins'' = AUC within duration quintiles; ``mean'' = mean predicted probability; ``$>$.5'' = share of scores above 0.5.
+Rows marked $^\dagger$ use the first 100 users (trained DeepFM: AUC 0.851 on these users).}
+\label{tab:kuairec}
+\small
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+Simulator & AUC [95\% CI] & bins & mean & $>$.5 \\
+\midrule
+Trained DeepFM & 0.835 [0.818, 0.850] & 0.787 & 0.043 & 0\% \\
+Trained MF & 0.822 [0.804, 0.839] & 0.762 & 0.049 & 0\% \\
+Trained two-tower & 0.810 [0.789, 0.828] & 0.754 & 0.043 & 0\% \\
+Info-matched trained (no IDs) & 0.810 & 0.755 & -- & -- \\
+Duration only (shorter = higher) & 0.730 & 0.586 & -- & -- \\
+\midrule
+Qwen2.5-3B & 0.480 [0.449, 0.506] & 0.495 & 0.309 & 29\% \\
+Qwen2.5-7B & 0.485 [0.466, 0.505] & 0.526 & 0.140 & 10\% \\
+\quad enjoy / 0--100 / few-shot & 0.485 / 0.494 / 0.489 & 0.53 / 0.53 / 0.51 & -- & -- \\
+\quad + platform statistics & \pend{C1} & \pend{} & \pend{} & \pend{} \\
+Yi-1.5-9B & 0.386 [0.362, 0.412] & 0.384 & 0.628 & 68\% \\
+InternLM2.5-7B & 0.555 [0.537, 0.574] & 0.580 & 0.678 & 90\% \\
+Qwen2.5-32B$^\dagger$ (base / few-shot / 0--100) & 0.574 / 0.588 / 0.551 & -- & 0.71 / 0.50 / 0.69 & 71 / 50 / 88\% \\
+\quad + platform statistics$^\dagger$ & \pend{C1} & \pend{} & \pend{} & \pend{} \\
+Profile-then-judge, 7B / 32B & 0.482 / 0.603 & 0.505 / 0.581 & 0.46 / 0.35 & 46 / 35\% \\
+\midrule
+Qwen2.5-3B, 10-video history, zero-shot & 0.481 [0.461, 0.501] & 0.501 & 0.244 & 22\% \\
+\quad fine-tuned on KuaiRec logs (LoRA) & \textbf{0.796} [0.775, 0.819] & 0.750 & 0.242 & 20\% \\
+\bottomrule
+\end{tabular}}
+\end{table}
+Table~\ref{tab:kuairec} shows that zero-shot open LLMs range from significantly below chance (Yi-1.5-9B, AUC 0.386, an
+inverted signal) to modestly above it (InternLM2.5, 0.555; 32B variants, 0.55--0.60), while trained simulators reach
+0.81--0.85 on the same pairs. Every zero-shot configuration is below every trained simulator: the smallest paired
+user-bootstrap difference to DeepFM is +0.23 (95\% CI excludes zero; 13 comparisons). The result holds for the question
+asked, the answer format, few-shot evidence of skipped videos, the long-view label and a 4$\times$ larger model.
+
+\textbf{Duration does not explain it.} Short videos are rewatched more often: duration alone reaches AUC 0.730, and duration
+is in every prompt. Within duration quintiles, trained simulators keep AUC 0.75--0.79, duration falls to 0.59 and zero-shot
+LLMs lie at 0.38--0.58. The LLMs therefore neither exploit the duration cue nor capture what remains once it is fixed;
+Qwen2.5-7B even scores longer videos higher.
+
+\textbf{Information access does not explain it.} The information-matched trained model, which sees only what the LLM prompt
+contains and no IDs, reaches AUC 0.810 (0.755 within bins). The prompt contains enough information to predict well; the
+zero-shot LLMs do not use it. Adding platform statistics to the prompt
+\pend{C1 result}.
+
+\textbf{Behavioural training does.} Fine-tuning Qwen2.5-3B on 8,000 logged interactions lifts AUC from 0.481 to 0.796 in the
+same prompt format (0.750 within duration bins), within 0.04 of DeepFM. Its engagement level remains wrong (mean 0.24 vs
+0.04) because it was trained on balanced data; we did not test recalibration.
+
+\section{Choosing Between Recommenders}\label{sec:policy}
+\begin{table}[t]
+\caption{Policy choice on KuaiRec (300 users, 15 policies; real value of the best policy, greedy DeepFM, 0.155). $\tau$ and
+regret; $\tau$ with 95\% user-bootstrap CI; ``best'' = bootstrap frequency with which the simulator, excluding its own policy, chooses the real best. Neutral set: 5
+policies built from trained simulators, popularity and random.}
+\label{tab:policy}
+\small
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+ & \multicolumn{3}{c}{full set} & \multicolumn{2}{c}{neutral set} \\
+Simulator & $\tau$ & regret & best & $\tau$ & regret \\
+\midrule
+Trained DeepFM & 0.87 [0.73, 0.92] & 0.000 & 0.09$^*$ & 0.87 & 0.000 \\
+Trained MF & 0.85 [0.74, 0.91] & 0.006 & 0.49 & 0.73 & 0.006 \\
+Trained two-tower & 0.81 [0.69, 0.85] & 0.031 & 0.44 & 0.47 & 0.031 \\
+Info-matched trained & 0.85 [0.72, 0.90] & 0.000 & 0.88 & 0.87 & 0.000 \\
+Fine-tuned Qwen2.5-3B & 0.88 [0.75, 0.90] & 0.006 & 0.48 & 0.87 & 0.000 \\
+\midrule
+Qwen2.5-7B & $-$0.62 [$-$0.69, $-$0.50] & 0.131 & 0.00 & $-$0.33 & 0.111 \\
+\quad variants (enjoy, 0--100, few-shot) & $-$0.65 to $-$0.53 & 0.12--0.13 & 0.00 & -- & -- \\
+Qwen2.5-3B & $-$0.34 [$-$0.43, $-$0.22] & 0.103 & 0.00 & $-$0.60 & 0.122 \\
+Yi-1.5-9B & $-$0.28 [$-$0.40, $-$0.22] & 0.119 & 0.00 & 0.07 & 0.031 \\
+InternLM2.5-7B & $-$0.26 [$-$0.35, $-$0.16] & 0.114 & 0.00 & 0.60 & 0.006 \\
+Profile-then-judge 7B / 32B & $-$0.60 / $-$0.21 & 0.123 / 0.100 & 0.00 & $-$0.87 / 0.47 & 0.111 / 0.031 \\
+Qwen2.5-32B$^\dagger$ (3 prompts) & $-$0.10 to $-$0.02 & 0.09--0.11 & 0.00 & 0.47--0.73 & 0.006 \\
+\bottomrule
+\end{tabular}}
+\vspace{2pt}{\footnotesize $^*$ DeepFM's own policy is the real best, so excluding it leaves DeepFM choosing among near-ties
+(MF, fine-tuned, info-matched; real values 0.149--0.154). $^\dagger$ First 100 users.}
+\end{table}
+A simulator's main use is to decide which recommender to deploy, often a recommender optimised against that simulator.
+Table~\ref{tab:policy} values fifteen top-10 policies, including one built from each simulator's own predictions.
+Trained simulators, the information-matched model and the fine-tuned LLM order the policies like real responses do
+($\tau$ 0.81--0.88) and choose policies within 0.03 of the best. Every zero-shot LLM ranks the policies \emph{inversely}
+($\tau$ from $-0.65$ to $-0.02$): it rates recommenders built from LLM predictions highly, while real users like their
+selections 2.4--5.5\% of the time, around the 4.4\% of random selection and against 15.5\% for the best policy, a regret of 9--13 points, and no zero-shot configuration
+chooses the best policy in any bootstrap resample. This is the optimizer's curse~\cite{smith2006optimizer} at its most
+extreme: optimising against a simulator selects exactly the items it misjudges.
+
+The comparison depends on the policy set, as expected. Restricted to recommenders built from trained simulators, the larger
+LLMs choose reasonably (Qwen2.5-32B: $\tau$ 0.47--0.73, regret 0.006; InternLM2.5: 0.60, 0.006), whereas the 7B and 3B models
+still rank inversely. Zero-shot LLM simulators can therefore sometimes help choose among recommenders built by other means,
+but should not be used to optimise and evaluate recommenders against themselves. This complements ARES~\cite{su2026ares}:
+simulated verdicts not only depend on the backbone but, against real responses, can be wrong in a systematic direction.
+
+\begin{figure}[t]
+\includegraphics[width=0.95\linewidth]{figures/policy_ranking.pdf}
+\caption{Regret (real value of the best policy minus that of the simulator's choice) with 95\% user-bootstrap CIs, full
+policy set, KuaiRec 300 users. Blue: trained; green: fine-tuned LLM; red: zero-shot LLMs.}
+\label{fig:policy}
+\end{figure}
+
+\section{Other Domains}\label{sec:domain}
+\begin{table}[t]
+\caption{Coat: 4,640 randomly assigned (user, jacket) pairs, liked = rating $\ge 4$ (18.5\%). AUC with 95\% CI.}
+\label{tab:coat}
+\small
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccc}
+\toprule
+Simulator & AUC [95\% CI] & per-user AUC & mean pred. \\
+\midrule
+Trained DeepFM & 0.736 [0.707, 0.761] & 0.658 & 0.237 \\
+Trained MF & 0.698 [0.672, 0.723] & 0.630 & 0.158 \\
+Trained two-tower & 0.700 [0.667, 0.728] & 0.638 & 0.248 \\
+Popularity (training ratings) & 0.633 [0.610, 0.656] & \textbf{0.670} & 0.248 \\
+Yi-1.5-9B & 0.702 [0.671, 0.737] & 0.636 & 0.349 \\
+InternLM2.5-7B & 0.698 [0.669, 0.726] & 0.611 & 0.530 \\
+Qwen2.5-7B & 0.685 [0.660, 0.712] & 0.647 & 0.031 \\
+Qwen2.5-32B & 0.683 [0.656, 0.713] & 0.643 & 0.096 \\
+Qwen2.5-3B & 0.645 [0.616, 0.670] & 0.615 & 0.038 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+\textbf{Coat.} On randomly assigned fashion items (Table~\ref{tab:coat}) the LLMs' AUCs overlap those of MF and the two-tower
+model, and Yi-1.5-9B's interval overlaps DeepFM's. Within users, popularity is the best predictor of all (0.670). With only
+5,275 training ratings and 16 random items per user, these data show no clear gap between LLMs and the tested trained
+models, rather than equivalence.
+
+\begin{table}[t]
+\caption{MIND: 300 test-day impressions (13,451 shown headlines; click rate 3.7\%). Impression-level AUC with 95\% CI;
+top-1 = click rate of each simulator's top headline (random: 5.3\%).}
+\label{tab:mind}
+\small
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+Simulator & impression AUC & mean pred. & $>$.5 & top-1 \\
+\midrule
+Trained content + CTR & 0.612 [0.582, 0.644] & 0.041 & 0\% & 10.3\% \\
+Trained NRMS-style (frozen encoder) & 0.563 [0.533, 0.593] & -- & -- & 6.3\% \\
+Popularity (training-day CTR) & 0.538 [0.512, 0.568] & 0.042 & 0\% & 6.3\% \\
+Qwen2.5-32B & 0.634 [0.603, 0.665] & 0.607 & 61\% & 10.7\% \\
+Qwen2.5-7B & 0.603 [0.569, 0.637] & 0.266 & 26\% & 8.7\% \\
+Phi-3.5-mini & 0.553 [0.524, 0.582] & 0.963 & 97\% & 7.7\% \\
+\bottomrule
+\end{tabular}}
+\end{table}
+\textbf{MIND.} On news impressions (Table~\ref{tab:mind}) Qwen2.5-32B ranks shown headlines about as well as our trained
+models (0.634 vs 0.612; overlapping intervals). Our trained models are light: a content-plus-click-through model and an
+NRMS-style attentive encoder over frozen sentence embeddings trained on one week, which did not improve on the simpler
+model. Neural news recommenders trained end-to-end on the official MIND splits report higher AUC, and MIND headlines (2019)
+may appear in LLM pre-training data, so this comparison bounds rather than settles the gap in news.
+
+\textbf{Interpretation.} The domains differ in behaviour type (habitual rewatching vs deliberate choice), training-data size,
+metadata, label and evaluation design. A plausible explanation is that LLM priors suffice for deliberate, describable choices
+but not for habitual behaviour; our data cannot separate it from the alternatives.
+
+\section{Population-Level Fidelity}\label{sec:pop}
+On KuaiRec, mean predicted probabilities of zero-shot LLMs range from 0.14 to 0.71 against an observed 0.041, and the share of
+scores above 0.5 from 10\% to 90\%; trained simulators predict 0.043--0.049. Category preferences implied by LLM scores
+correlate with observed ones at 0.04--0.57, against 0.84--0.96 for trained simulators and 0.92 for the fine-tuned LLM. The
+profile-then-judge variant illustrates the gap between describing and predicting: for the first test user it writes that the
+user ``enjoys rewatching content that is under 10 seconds'' and ``skips longer videos, especially those over 30 seconds'',
+the correct pattern, yet its item-level judgements are at chance (AUC 0.48).
+
+\section{Where Trained Simulators Fail}\label{sec:learned}
+\begin{table}[t]
+\caption{Trained simulators (5 seeds). ECE on held-out logs vs on ground truth; held-out-member prediction minus real value
+of each simulator's own top-10 (95\% CI); split-conformal coverage (target 0.9) on random vs selected test pairs.}
+\label{tab:trained}
+\small
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{llccccc}
+\toprule
+ & & ECE & ECE & top-10 & \multicolumn{2}{c}{coverage} \\
+Data & Model & logs & GT & pred. $-$ real & random & selected \\
+\midrule
+KuaiRec & MF / DeepFM / 2-tower & .005/.017/.011 & .010/.002/.003 & $-$0.13 / $-$0.06 / $-$0.11 & 0.94 & 0.06 / 0.19 / 0.19 \\
+\quad long view & MF / DeepFM / 2-tower & .069/.033/.035 & .014/.009/.011 & $-$0.03 / $-$0.04 / $-$0.07 & 0.92--0.95 & 0.93--0.96 \\
+KuaiRand & MF / DeepFM / 2-tower & .035/.027/.032 & .121/.220/.198 & +0.21 / +0.34 / +0.30 & 0.95--0.96 & 0.93--0.96 \\
+Coat & MF / DeepFM / 2-tower & .083/.045/.062 & .037/.060/.067 & $-$0.05 / +0.05 / +0.03 & 0.93--0.95 & 0.94--0.95 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+Trained simulators pass the standard check: on random pairs they rank well and, on KuaiRec, are calibrated (mean prediction
+0.046--0.052 vs 0.046). Their errors concentrate on the items a policy selects (Table~\ref{tab:trained}).
+
+\textbf{Selection-driven miscalibration with dataset-dependent sign.} KuaiRec simulators under-predict the real value of their
+own top-10 by 0.06--0.13 (0.03--0.07 under the long-view label), whereas KuaiRand simulators over-predict it by 0.21--0.34
+(all CIs exclude zero); on Coat the sign differs between models. KuaiRand's logs come from a recommender whose exposures
+received far more long views (33.7\%) than random exposures (8.5\%), which is consistent with the simulators inheriting the
+logging policy's optimism; with two datasets that also differ in population and outcome rate, we present this as a
+hypothesis. Validation on held-out logs does not reveal the problem: on KuaiRand logged ECE is 0.03 while ECE against random
+exposures is 0.12--0.22. The absolute miscalibration of selected slates grows as the top 10 are chosen from larger candidate
+pools on both datasets (Fig.~\ref{fig:sel}, bottom).
+
+\textbf{Conformal coverage under selection.} Coverage of the individual binary response reaches its target on random pairs
+(0.92--0.96) and with weak selection, but on KuaiRec with the rare rewatch label it falls to 0.54--0.64 when the top 10 are
+chosen from 200 candidates and 0.02--0.13 from all 3,327 videos (Fig.~\ref{fig:sel}, top). With the common long-view label,
+or the small pools of KuaiRand (about 40 observed items per user) and Coat (16), coverage holds. Selection breaks
+exchangeability~\cite{jin2023selection}; the measured size of the effect depends on both selection strength and outcome
+rarity.
+
+\begin{figure}[t]
+\includegraphics[width=\linewidth]{figures/selection_strength.pdf}
+\caption{Top-10 selection from random candidate pools of increasing size (mean $\pm$ s.d. over 5 seeds). Top: conformal
+coverage of the binary response (target 0.9). Bottom: held-out-member prediction minus real value of the selected items.}
+\label{fig:sel}
+\end{figure}
+
+\textbf{Shared systematic error.} For a cell $c$ (a video over test users, or a user over videos) with $n_c$ observed labels,
+mean label $\bar y_c$ and member mean predictions $\bar p_{jc}$ ($j=1..M$), let $b_c=\frac1M\sum_j\bar p_{jc}-\bar y_c$ (shared
+bias), $D_c=\mathrm{Var}_j\,\bar p_{jc}$ (disagreement) and $N_c=\bar y_c(1-\bar y_c)/(n_c-1)$ (sampling variance of
+$\bar y_c$). The shared fraction is
+\begin{equation}
+F=\frac{\max(\overline{b^2}-\overline{N},0)}{\max(\overline{b^2}-\overline{N},0)+\overline{D}},
+\end{equation}
+with bars denoting averages over cells. $N_c$ assumes a common rate within the cell; with heterogeneous probabilities the
+true sampling variance is smaller, so the correction is conservative and can only lower $F$.
+\begin{table}[t]
+\caption{Shared fraction $F$ on the KuaiRec subset (mean [min, max] over 5 seeds) as a function of cell size; ``neg.'' =
+seeds where $\overline{b^2}<\overline{N}$ (set to 0).}
+\label{tab:shared}
+\small
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+Cells & MF & DeepFM & two-tower & neg. \\
+\midrule
+video, 50 users & 0.86 [0.76, 0.91] & 0.28 [0.00, 0.47] & 0.71 [0.62, 0.79] & 1 \\
+video, 100 users & 0.86 [0.83, 0.90] & 0.43 [0.16, 0.60] & 0.80 [0.75, 0.84] & 0 \\
+video, 300 users & 0.87 [0.85, 0.90] & 0.61 [0.52, 0.68] & 0.80 [0.72, 0.86] & 0 \\
+user, 200 videos & 0.93 [0.92, 0.94] & 0.83 [0.82, 0.84] & 0.86 [0.82, 0.89] & 0 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+With cells of at least 100 observations, 61--93\% of the systematic error is shared by all ensemble members
+(Table~\ref{tab:shared}); on the full test population this is 0.66--0.92 on KuaiRec, 0.97--0.98 on KuaiRand and 0.79--0.97 on
+Coat, and 0.61--0.93 across model families. With small cells the estimate is dominated by label noise and unreliable
+(DeepFM, 50 users per video). Disagreement between members can therefore reflect at most a minority of the systematic error.
+
+\textbf{Failure detection and penalties.} On selected pairs and at fixed predicted probability, the failure AUROC of ensemble
+disagreement, nearest-neighbour distance and coverage counts is 0.46--0.58 on all three datasets, and MC
+dropout~\cite{gal2016dropout} and cross-family disagreement are at or below chance (0.35--0.59). At cell level, disagreement
+correlates weakly with systematic bias beyond the prediction (partial $\rho$ 0.04--0.19). Penalising scores by these signals,
+the reward penalty of pessimistic offline RL applied to static selection, changes the popularity-adjusted value of selected
+slates (like rate minus the video's dev-user like rate) by $-0.010$ to $+0.009$ relative to an ensemble-disagreement penalty
+at matched diversity, across the three datasets. The tested signals thus provide little additional failure-detection value
+after conditioning on the predicted probability, and we found no evidence that penalising by them improves static selection;
+whether this carries over to sequential offline RL remains to be tested.
+
+\section{Discussion}
+\textbf{Implications.} (i) Zero-shot open LLMs should not be used to optimise and evaluate recommenders against themselves in
+a domain where they have not been validated against observed responses; on short video this choice would have cost 9--13
+points of engagement. (ii) Fine-tuning on logged behaviour made a small LLM a competitive simulator, so any advantage of LLM
+simulators over conventional ones is likely to lie in flexibility (text, conversation, new items) rather than in replacing
+behavioural data. (iii) Validation on held-out logs is not evidence of validity on the items a policy selects. (iv) The
+tested uncertainty signals are not reliable safeguards for static selection with learned simulators.
+
+\textbf{Limitations.} We evaluate single top-10 selections under fixed observed responses; neither ground truth captures
+multi-step dynamics. LLM results cover open models up to 32B, two prompt languages and a two-step profile prompt rather than
+memory agents; fine-tuning used one recipe on a 3B model, on KuaiRec only. Coat is small; MIND is not randomised and its
+trained baselines are light. The sign of trained-simulator miscalibration is compared across only two datasets. Several
+analyses were added after the first runs (Appendix~\ref{app:prereg}). Our reproduction of the published KuaiEnv simulator is
+reported only as a note (Appendix~\ref{app:dorl}).
+
+\section{Conclusion}
+Against observed responses to items users were never shown, zero-shot open LLM agents did not reproduce short-video users and
+endorsed recommenders that real users liked far less, although a simple trained model given the same information did well and
+the same LLM did well after fine-tuning on logs. On fashion and news we found no clear gap to the tested trained baselines.
+Trained simulators ranked recommenders well but were miscalibrated exactly where policies select, in ways that log-based
+validation and the tested uncertainty signals did not reveal. Simulators should be validated on the decisions they are used
+for.
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+
+\appendix
+\section{Prompts}\label{app:prompts}
+System message (all LLM runs): ``You simulate a real user of a Chinese short-video app. Predict this user's behaviour, not
+your own taste.'' Base user message: ``Short videos this user recently watched at least twice through (oldest first): [one
+line per video: caption (first 40 characters) [first/second-level category, duration in s]] New video: [same format] Will
+this user watch the new video at least twice through? Answer Yes or No.'' Variants replace the question with ``Would this user
+enjoy the new video?'' or ``How likely is it (0--100) \dots? Answer with a number only.'' (parsed as the first integer), or
+list 15 rewatched and 15 skipped (watch ratio $<0.3$) videos. The platform-statistics variant adds ``This user watched $x$\%
+of the videos they were shown at least twice through'' and ``Across all viewers on the app, $y$\% of plays of this video were
+watched at least twice through'' (smoothed, training logs only). Coat and MIND prompts follow the same structure with item
+attributes and ratings (Coat) or category and title (MIND).
+
+\section{Reproduction note: the published KuaiEnv simulator}\label{app:dorl}
+We trained DORL's world-model ensemble with its released code and settings and scored it on the small matrix. Across three
+seeds, AUC was 0.54--0.55 and per-user AUC 0.47--0.50; on its own target (per-video normalised watch ratio) the rank
+correlation was 0.05, and its top-10 picks were liked less often than random videos (1.8--2.6\% vs 4.6\%). We attempted to
+verify in-distribution accuracy by retraining with a held-out slice; training diverged to NaN on all five seeds tried. The
+released preprocessing normalises watch ratios with statistics that include the small matrix. We draw no conclusions about
+the original implementation.
+
+\section{Pre-registration status}\label{app:prereg}
+Pre-registered before the corresponding runs (dated file in the code release): H1 (optimism on selected items), H2 (cost of
+diversity understated), H3 (detector quality), H4 (learned vs LLM error sharing), H5 (remedies), and addendum B (policy and
+population fidelity, Coat, fine-tuning, profile-then-judge, MIND). Added after first results and reported as exploratory:
+KuaiRand's label, the label-noise correction, probability-stratified detection, the popularity-adjusted outcome, the
+candidate-pool analysis, and addendum C (duration control, information-matched baseline, platform statistics, policy regret,
+shared-error sensitivity). Outcomes: H1 rejected on KuaiRec and supported on KuaiRand; H2 held on KuaiRec, reversed on KuaiRand
+and is not claimed; the H3 advantage of coverage signals disappeared after stratification; H5 recalibration and coverage
+penalties did not improve popularity-adjusted outcomes; the fine-tuned simulator was trained on a 3B rather than the planned 7B
+model.
+
+\end{document}

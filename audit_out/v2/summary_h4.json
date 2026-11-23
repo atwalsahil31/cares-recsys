@@ -1,0 +1,291 @@
+{
+ "seeds": [
+  0,
+  1,
+  2,
+  3,
+  4
+ ],
+ "sims": {
+  "MF": {
+   "AUC": 0.8223889960590757,
+   "GAUC": 0.7554122937725761,
+   "mean_raw": 0.04911245033144951,
+   "ECE_raw": 0.013148959507008154,
+   "ECE_cal": 0.0025311199360633953,
+   "base_rate": 0.04132148415926093
+  },
+  "DeepFM": {
+   "AUC": 0.8350687839994182,
+   "GAUC": 0.7559648476016814,
+   "mean_raw": 0.04349730908870697,
+   "ECE_raw": 0.0035424084131902723,
+   "ECE_cal": 0.0027301803873341947,
+   "base_rate": 0.04132148415926093
+  },
+  "TwoTower": {
+   "AUC": 0.8102137324371737,
+   "GAUC": 0.7430620252973754,
+   "mean_raw": 0.043240729719400406,
+   "ECE_raw": 0.003602481159744879,
+   "ECE_cal": 0.003351993984371425,
+   "base_rate": 0.04132148415926093
+  },
+  "LLM:Qwen2.5-3B-Instruct": {
+   "AUC": 0.4803578337376273,
+   "GAUC": 0.48680739634471426,
+   "mean_raw": 0.30872854590415955,
+   "ECE_raw": 0.2892538545938137,
+   "ECE_cal": 0.0054584640227831275,
+   "base_rate": 0.04132148415926093
+  },
+  "LLM:Qwen2.5-7B-Instruct": {
+   "AUC": 0.48485925026913457,
+   "GAUC": 0.4408332815235159,
+   "mean_raw": 0.13951386511325836,
+   "ECE_raw": 0.13660122425771146,
+   "ECE_cal": 0.006293554191233926,
+   "base_rate": 0.04132148415926093
+  },
+  "LLM:Yi-1.5-9B-Chat": {
+   "AUC": 0.38624293355198114,
+   "GAUC": 0.506511310474102,
+   "mean_raw": 0.6284961700439453,
+   "ECE_raw": 0.5871746500576552,
+   "ECE_cal": 0.00747474378401515,
+   "base_rate": 0.04132148415926093
+  },
+  "LLM:internlm2_5-7b-chat": {
+   "AUC": 0.5548747169415256,
+   "GAUC": 0.49996679172886727,
+   "mean_raw": 0.6779748797416687,
+   "ECE_raw": 0.6366532688840073,
+   "ECE_cal": 0.001801657823103215,
+   "base_rate": 0.04132148415926093
+  }
+ },
+ "error_corr_y0": {
+  "MF|DeepFM": 0.8834582441631621,
+  "MF|TwoTower": 0.7912611572135858,
+  "MF|LLM:Qwen2.5-3B-Instruct": 0.0954348219315361,
+  "MF|LLM:Qwen2.5-7B-Instruct": 0.10560292523654644,
+  "MF|LLM:Yi-1.5-9B-Chat": 0.20121125474791612,
+  "MF|LLM:internlm2_5-7b-chat": 0.17436501015019035,
+  "DeepFM|TwoTower": 0.8386727399675374,
+  "DeepFM|LLM:Qwen2.5-3B-Instruct": 0.11298233730299985,
+  "DeepFM|LLM:Qwen2.5-7B-Instruct": 0.10162333571222107,
+  "DeepFM|LLM:Yi-1.5-9B-Chat": 0.29353174410159005,
+  "DeepFM|LLM:internlm2_5-7b-chat": 0.2321058982180118,
+  "TwoTower|LLM:Qwen2.5-3B-Instruct": 0.04844867359856876,
+  "TwoTower|LLM:Qwen2.5-7B-Instruct": 0.0491631693860915,
+  "TwoTower|LLM:Yi-1.5-9B-Chat": 0.23741906302741464,
+  "TwoTower|LLM:internlm2_5-7b-chat": 0.1463597719234744,
+  "LLM:Qwen2.5-3B-Instruct|LLM:Qwen2.5-7B-Instruct": 0.6338377396870458,
+  "LLM:Qwen2.5-3B-Instruct|LLM:Yi-1.5-9B-Chat": 0.20542023428116254,
+  "LLM:Qwen2.5-3B-Instruct|LLM:internlm2_5-7b-chat": -0.06873652722246758,
+  "LLM:Qwen2.5-7B-Instruct|LLM:Yi-1.5-9B-Chat": 0.20122474384015282,
+  "LLM:Qwen2.5-7B-Instruct|LLM:internlm2_5-7b-chat": 0.12472535133590776,
+  "LLM:Yi-1.5-9B-Chat|LLM:internlm2_5-7b-chat": 0.05354901432826125
+ },
+ "error_corr_y1": {
+  "MF|DeepFM": 0.9354272512568559,
+  "MF|TwoTower": 0.7327440705943058,
+  "MF|LLM:Qwen2.5-3B-Instruct": 0.12138925380566125,
+  "MF|LLM:Qwen2.5-7B-Instruct": 0.14931108527743533,
+  "MF|LLM:Yi-1.5-9B-Chat": 0.2699660620723814,
+  "MF|LLM:internlm2_5-7b-chat": 0.08641961405466575,
+  "DeepFM|TwoTower": 0.7491929477533532,
+  "DeepFM|LLM:Qwen2.5-3B-Instruct": 0.1147999220463945,
+  "DeepFM|LLM:Qwen2.5-7B-Instruct": 0.14510429809746914,
+  "DeepFM|LLM:Yi-1.5-9B-Chat": 0.3115916927713101,
+  "DeepFM|LLM:internlm2_5-7b-chat": 0.102214696562893,
+  "TwoTower|LLM:Qwen2.5-3B-Instruct": 0.06274987605340507,
+  "TwoTower|LLM:Qwen2.5-7B-Instruct": 0.017888750486282794,
+  "TwoTower|LLM:Yi-1.5-9B-Chat": 0.24273190591575525,
+  "TwoTower|LLM:internlm2_5-7b-chat": -0.00426959026997938,
+  "LLM:Qwen2.5-3B-Instruct|LLM:Qwen2.5-7B-Instruct": 0.6264534996437534,
+  "LLM:Qwen2.5-3B-Instruct|LLM:Yi-1.5-9B-Chat": 0.19053626476858437,
+  "LLM:Qwen2.5-3B-Instruct|LLM:internlm2_5-7b-chat": -0.08210360708959827,
+  "LLM:Qwen2.5-7B-Instruct|LLM:Yi-1.5-9B-Chat": 0.27820748275926166,
+  "LLM:Qwen2.5-7B-Instruct|LLM:internlm2_5-7b-chat": 0.1522038555649609,
+  "LLM:Yi-1.5-9B-Chat|LLM:internlm2_5-7b-chat": 0.007546819098220567
+ },
+ "policies": {
+  "MF": {
+   "true_liked": [
+    0.14866666666666667,
+    0.13259074074074073,
+    0.16782037037037037
+   ],
+   "optimism_cal": [
+    0.03697001862652138,
+    0.0227300667519154,
+    0.05001638487715456
+   ]
+  },
+  "DeepFM": {
+   "true_liked": [
+    0.1545925925925926,
+    0.1376259259259259,
+    0.17396296296296296
+   ],
+   "optimism_cal": [
+    -0.00370556956874499,
+    -0.017758486027818005,
+    0.00989801298528419
+   ]
+  },
+  "TwoTower": {
+   "true_liked": [
+    0.12370370370370372,
+    0.10877407407407408,
+    0.14074444444444445
+   ],
+   "optimism_cal": [
+    0.00908248042013311,
+    -0.004959574398716533,
+    0.02243596923017758
+   ]
+  },
+  "LLM:Qwen2.5-3B-Instruct": {
+   "true_liked": [
+    0.04304629629629629,
+    0.03518472222222222,
+    0.051825694444444445
+   ],
+   "optimism_cal": [
+    0.004590288509638977,
+    -0.0043444346276234926,
+    0.012769996812256598
+   ]
+  },
+  "LLM:Qwen2.5-7B-Instruct": {
+   "true_liked": [
+    0.042111111111111106,
+    0.03403240740740741,
+    0.051261111111111105
+   ],
+   "optimism_cal": [
+    0.0012193748226283555,
+    -0.007934594748894607,
+    0.009352792138569807
+   ]
+  },
+  "LLM:Yi-1.5-9B-Chat": {
+   "true_liked": [
+    0.031296296296296294,
+    0.024886111111111112,
+    0.03826296296296296
+   ],
+   "optimism_cal": [
+    0.03803840294766207,
+    0.03099262840205676,
+    0.04430865555526573
+   ]
+  },
+  "LLM:internlm2_5-7b-chat": {
+   "true_liked": [
+    0.04074074074074074,
+    0.03207222222222223,
+    0.049075925925925926
+   ],
+   "optimism_cal": [
+    0.013050909012815899,
+    0.004839611702113442,
+    0.02156167749874529
+   ]
+  },
+  "Ensemble(all)": {
+   "true_liked": [
+    0.1515925925925926,
+    0.13373703703703704,
+    0.17099999999999999
+   ],
+   "optimism_cal": [
+    -0.06323903078485903,
+    -0.0799408993111822,
+    -0.04754517216237023
+   ]
+  },
+  "Ensemble(learned)": {
+   "true_liked": [
+    0.1502222222222222,
+    0.13310925925925926,
+    0.1695185185185185
+   ],
+   "optimism_cal": [
+    -0.00016944667878018442,
+    -0.014196861122166336,
+    0.01272983200290482
+   ]
+  },
+  "Ensemble(LLM)": {
+   "true_liked": [
+    0.03022222222222222,
+    0.024481481481481483,
+    0.035928703703703706
+   ],
+   "optimism_cal": [
+    0.018712305360705634,
+    0.0129592101986255,
+    0.024399564354041142
+   ]
+  }
+ },
+ "cross_family": {
+  "auroc_failure_disagreement": 0.2648909464638233,
+  "auroc_failure_knn": 0.473163335642796,
+  "auroc_failure_neg_ucat": 0.4596454576585234,
+  "shared_error_fraction": 0.9549644449152883
+ },
+ "taste": {
+  "MF": {
+   "AUC_overall": 0.8223889960590757,
+   "GAUC_within_user": 0.7554122937725761,
+   "spearman_with_item_appeal": 0.6831779265561247,
+   "partial_rho_given_appeal": 0.04266407424220337
+  },
+  "DeepFM": {
+   "AUC_overall": 0.8350687839994182,
+   "GAUC_within_user": 0.7559648476016814,
+   "spearman_with_item_appeal": 0.5700147180383814,
+   "partial_rho_given_appeal": 0.042375021672110214
+  },
+  "TwoTower": {
+   "AUC_overall": 0.8102137324371737,
+   "GAUC_within_user": 0.7430620252973754,
+   "spearman_with_item_appeal": 0.5558978063332701,
+   "partial_rho_given_appeal": 0.03273749707715591
+  },
+  "LLM:Qwen2.5-3B-Instruct": {
+   "AUC_overall": 0.4803578337376273,
+   "GAUC_within_user": 0.48680739634471426,
+   "spearman_with_item_appeal": -0.05707860316115247,
+   "partial_rho_given_appeal": 0.002018556401160249
+  },
+  "LLM:Qwen2.5-7B-Instruct": {
+   "AUC_overall": 0.48485925026913457,
+   "GAUC_within_user": 0.4408332815235159,
+   "spearman_with_item_appeal": -0.15806358234575293,
+   "partial_rho_given_appeal": -0.00906999693444212
+  },
+  "LLM:Yi-1.5-9B-Chat": {
+   "AUC_overall": 0.38624293355198114,
+   "GAUC_within_user": 0.506511310474102,
+   "spearman_with_item_appeal": 0.017537483684750093,
+   "partial_rho_given_appeal": -0.002316755439844557
+  },
+  "LLM:internlm2_5-7b-chat": {
+   "AUC_overall": 0.5548747169415256,
+   "GAUC_within_user": 0.49996679172886727,
+   "spearman_with_item_appeal": 0.02695575728578352,
+   "partial_rho_given_appeal": -0.002195133318686476
+  },
+  "ItemAppeal(oracle, LOO)": {
+   "AUC_overall": 0.7317464785115396,
+   "GAUC_within_user": 0.7564854618004789,
+   "spearman_with_item_appeal": 1.0,
+   "partial_rho_given_appeal": -0.005044583197895716
+  }
+ }
+}

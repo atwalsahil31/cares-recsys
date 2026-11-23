@@ -1,0 +1,1859 @@
+{
+ "n_cold": 100,
+ "cold_videos": [
+  229,
+  373,
+  402,
+  535,
+  568,
+  664,
+  722,
+  727,
+  757,
+  766,
+  807,
+  1061,
+  1280,
+  1331,
+  1337,
+  1379,
+  1412,
+  1975,
+  2080,
+  2200,
+  2279,
+  2391,
+  2459,
+  2586,
+  2687,
+  2750,
+  2759,
+  2790,
+  2913,
+  3049,
+  3185,
+  3607,
+  3633,
+  3652,
+  3672,
+  3685,
+  3745,
+  3772,
+  3790,
+  3943,
+  4054,
+  4077,
+  4103,
+  4205,
+  4219,
+  4478,
+  4554,
+  4583,
+  4810,
+  5211,
+  5246,
+  5537,
+  5592,
+  5654,
+  5727,
+  5732,
+  5758,
+  5792,
+  5849,
+  5908,
+  5935,
+  6139,
+  6275,
+  6303,
+  6952,
+  7028,
+  7031,
+  7046,
+  7071,
+  7096,
+  7108,
+  7141,
+  7248,
+  7249,
+  7279,
+  7362,
+  7677,
+  7722,
+  7748,
+  8207,
+  8506,
+  8541,
+  8583,
+  8599,
+  8612,
+  8627,
+  8669,
+  8695,
+  8755,
+  8814,
+  8961,
+  9113,
+  9165,
+  9612,
+  9742,
+  9917,
+  9922,
+  10105,
+  10291,
+  10403
+ ],
+ "cold_prediction": {
+  "Trained MF (cold-trained)": {
+   "AUC": 0.691187361094835,
+   "per_user_AUC": 0.49767161853662867,
+   "within_duration_bins": 0.6895452736645229
+  },
+  "Trained DeepFM (cold-trained)": {
+   "AUC": 0.7572354457817964,
+   "per_user_AUC": 0.5789267059575984,
+   "within_duration_bins": 0.7544901544644733
+  },
+  "Trained TwoTower (cold-trained)": {
+   "AUC": 0.738870110951495,
+   "per_user_AUC": 0.5828691395752676,
+   "within_duration_bins": 0.7299436939215356
+  },
+  "Info-matched trained (cold-trained)": {
+   "AUC": 0.8165002547859601,
+   "per_user_AUC": 0.7586352205344301,
+   "within_duration_bins": 0.7578103532185713
+  },
+  "Qwen2.5-3B": {
+   "AUC": 0.47677810681230215,
+   "per_user_AUC": 0.484245846177868,
+   "within_duration_bins": 0.5041794477894569
+  },
+  "Qwen2.5-7B": {
+   "AUC": 0.4911876537000144,
+   "per_user_AUC": 0.44742286167813744,
+   "within_duration_bins": 0.5366361017075905
+  },
+  "Yi-1.5-9B": {
+   "AUC": 0.4009317573033156,
+   "per_user_AUC": 0.5440525994741984,
+   "within_duration_bins": 0.39717590155759536
+  },
+  "InternLM2.5-7B": {
+   "AUC": 0.5679434201068623,
+   "per_user_AUC": 0.5245494773237632,
+   "within_duration_bins": 0.6031142479056069
+  },
+  "Qwen2.5-7B agent": {
+   "AUC": 0.5069423358583698,
+   "per_user_AUC": 0.5109288221952893,
+   "within_duration_bins": 0.5101676449826854
+  },
+  "Qwen2.5-32B agent": {
+   "AUC": 0.6133812883962004,
+   "per_user_AUC": 0.6002732297304728,
+   "within_duration_bins": 0.5893028856564463
+  },
+  "Qwen2.5-3B zero-shot (10-hist)": {
+   "AUC": 0.47423626024831356,
+   "per_user_AUC": 0.48086012243477844,
+   "within_duration_bins": 0.5074639414813993
+  },
+  "Trained DeepFM (all data)": {
+   "AUC": 0.8443860404506178,
+   "per_user_AUC": 0.770676797842675,
+   "within_duration_bins": 0.7982536082054705
+  },
+  "Fine-tuned Qwen2.5-3B (all data)": {
+   "AUC": 0.8028949186038227,
+   "per_user_AUC": 0.7457624498351482,
+   "within_duration_bins": 0.7525873311527516
+  }
+ },
+ "cold_policy_full": {
+  "policies": {
+   "greedy[Trained MF (cold-trained)]": {
+    "real_value": 0.04674074074074074,
+    "CI": [
+     0.03870185185185179,
+     0.05574444444444438
+    ],
+    "real_best_freq": 0.0
+   },
+   "greedy[Trained DeepFM (cold-trained)]": {
+    "real_value": 0.05714814814814815,
+    "CI": [
+     0.047387962962962896,
+     0.06674074074074071
+    ],
+    "real_best_freq": 0.0
+   },
+   "greedy[Trained TwoTower (cold-trained)]": {
+    "real_value": 0.05481481481481481,
+    "CI": [
+     0.0448305555555555,
+     0.06500925925925925
+    ],
+    "real_best_freq": 0.0
+   },
+   "greedy[Info-matched trained (cold-trained)]": {
+    "real_value": 0.13325925925925924,
+    "CI": [
+     0.11536296296296304,
+     0.15031574074074083
+    ],
+    "real_best_freq": 1.0
+   },
+   "greedy[Qwen2.5-3B]": {
+    "real_value": 0.03207407407407408,
+    "CI": [
+     0.025900925925925897,
+     0.0385629629629629
+    ],
+    "real_best_freq": 0.0
+   },
+   "greedy[Qwen2.5-7B]": {
+    "real_value": 0.022,
+    "CI": [
+     0.016,
+     0.02833333333333332
+    ],
+    "real_best_freq": 0.0
+   },
+   "greedy[Yi-1.5-9B]": {
+    "real_value": 0.036444444444444446,
+    "CI": [
+     0.0281111111111111,
+     0.04473611111111105
+    ],
+    "real_best_freq": 0.0
+   },
+   "greedy[InternLM2.5-7B]": {
+    "real_value": 0.039370370370370375,
+    "CI": [
+     0.03190277777777774,
+     0.04803888888888883
+    ],
+    "real_best_freq": 0.0
+   },
+   "greedy[Qwen2.5-7B agent]": {
+    "real_value": 0.03018518518518519,
+    "CI": [
+     0.023462037037037024,
+     0.036537962962962925
+    ],
+    "real_best_freq": 0.0
+   },
+   "greedy[Qwen2.5-32B agent]": {
+    "real_value": 0.0587037037037037,
+    "CI": [
+     0.049701851851851775,
+     0.0689703703703703
+    ],
+    "real_best_freq": 0.0
+   },
+   "greedy[Qwen2.5-3B zero-shot (10-hist)]": {
+    "real_value": 0.034370370370370364,
+    "CI": [
+     0.027549999999999977,
+     0.04137037037037032
+    ],
+    "real_best_freq": 0.0
+   },
+   "random": {
+    "real_value": 0.04625925925925926,
+    "CI": [
+     0.038329629629629575,
+     0.055437962962962856
+    ],
+    "real_best_freq": 0.0
+   }
+  },
+  "simulators": {
+   "Trained MF (cold-trained)": {
+    "full_set": {
+     "tau": 0.1515151515151515,
+     "tau_CI": [
+      0.0606060606060606,
+      0.2727272727272727
+     ],
+     "chosen": "greedy[Trained MF (cold-trained)]",
+     "regret": 0.0865185185185185,
+     "regret_CI": [
+      0.07191111111111129,
+      0.10127222222222242
+     ],
+     "picks_real_best_freq": 0.0
+    },
+    "leave_own_out": {
+     "tau": 0.1272727272727273,
+     "tau_CI": [
+      0.018181818181818184,
+      0.2727272727272727
+     ],
+     "chosen": "greedy[Trained TwoTower (cold-trained)]",
+     "regret": 0.07844444444444443,
+     "regret_CI": [
+      0.06569629629629645,
+      0.0921342592592594
+     ],
+     "picks_real_best_freq": 0.0
+    }
+   },
+   "Trained DeepFM (cold-trained)": {
+    "full_set": {
+     "tau": 0.606060606060606,
+     "tau_CI": [
+      0.4787835525378122,
+      0.6969696969696969
+     ],
+     "chosen": "greedy[Trained DeepFM (cold-trained)]",
+     "regret": 0.0761111111111111,
+     "regret_CI": [
+      0.0640879629629631,
+      0.08977129629629638
+     ],
+     "picks_real_best_freq": 0.0
+    },
+    "leave_own_out": {
+     "tau": 0.6000000000000001,
+     "tau_CI": [
+      0.41818181818181815,
+      0.7090909090909091
+     ],
+     "chosen": "greedy[Trained TwoTower (cold-trained)]",
+     "regret": 0.07844444444444443,
+     "regret_CI": [
+      0.06569629629629645,
+      0.0921342592592594
+     ],
+     "picks_real_best_freq": 0.0
+    }
+   },
+   "Trained TwoTower (cold-trained)": {
+    "full_set": {
+     "tau": 0.6363636363636362,
+     "tau_CI": [
+      0.5151515151515151,
+      0.7575757575757575
+     ],
+     "chosen": "greedy[Trained TwoTower (cold-trained)]",
+     "regret": 0.07844444444444443,
+     "regret_CI": [
+      0.06569629629629645,
+      0.0921342592592594
+     ],
+     "picks_real_best_freq": 0.0
+    },
+    "leave_own_out": {
+     "tau": 0.6727272727272727,
+     "tau_CI": [
+      0.5201906679105038,
+      0.7818181818181819
+     ],
+     "chosen": "greedy[Trained DeepFM (cold-trained)]",
+     "regret": 0.0761111111111111,
+     "regret_CI": [
+      0.0640879629629631,
+      0.08977129629629638
+     ],
+     "picks_real_best_freq": 0.0
+    }
+   },
+   "Info-matched trained (cold-trained)": {
+    "full_set": {
+     "tau": 0.8787878787878787,
+     "tau_CI": [
+      0.6969696969696969,
+      0.9393939393939392
+     ],
+     "chosen": "greedy[Info-matched trained (cold-trained)]",
+     "regret": 0.0,
+     "regret_CI": [
+      0.0,
+      0.0
+     ],
+     "picks_real_best_freq": 1.0
+    },
+    "leave_own_out": {
+     "tau": 0.8545454545454545,
+     "tau_CI": [
+      0.6363636363636364,
+      0.9272727272727274
+     ],
+     "chosen": "greedy[Trained DeepFM (cold-trained)]",
+     "regret": 0.001555555555555553,
+     "regret_CI": [
+      0.0,
+      0.012356481481481479
+     ],
+     "picks_real_best_freq": 0.33
+    }
+   },
+   "Qwen2.5-3B": {
+    "full_set": {
+     "tau": -0.5151515151515151,
+     "tau_CI": [
+      -0.6363636363636362,
+      -0.408333333333334
+     ],
+     "chosen": "greedy[Qwen2.5-3B]",
+     "regret": 0.10118518518518516,
+     "regret_CI": [
+      0.08469259259259272,
+      0.11800925925925945
+     ],
+     "picks_real_best_freq": 0.0
+    },
+    "leave_own_out": {
+     "tau": -0.4909090909090909,
+     "tau_CI": [
+      -0.6363636363636364,
+      -0.38181818181818183
+     ],
+     "chosen": "greedy[Qwen2.5-3B zero-shot (10-hist)]",
+     "regret": 0.09888888888888889,
+     "regret_CI": [
+      0.08260833333333349,
+      0.11599537037037047
+     ],
+     "picks_real_best_freq": 0.0
+    }
+   },
+   "Qwen2.5-7B": {
+    "full_set": {
+     "tau": -0.6363636363636362,
+     "tau_CI": [
+      -0.7575757575757575,
+      -0.5151515151515151
+     ],
+     "chosen": "greedy[Qwen2.5-7B]",
+     "regret": 0.11125925925925925,
+     "regret_CI": [
+      0.09519537037037047,
+      0.12831574074074084
+     ],
+     "picks_real_best_freq": 0.0
+    },
+    "leave_own_out": {
+     "tau": -0.5636363636363636,
+     "tau_CI": [
+      -0.7090909090909091,
+      -0.41818181818181815
+     ],
+     "chosen": "greedy[InternLM2.5-7B]",
+     "regret": 0.09388888888888887,
+     "regret_CI": [
+      0.0768000000000001,
+      0.1102916666666668
+     ],
+     "picks_real_best_freq": 0.0
+    }
+   },
+   "Yi-1.5-9B": {
+    "full_set": {
+     "tau": -0.4242424242424242,
+     "tau_CI": [
+      -0.5454545454545454,
+      -0.303030303030303
+     ],
+     "chosen": "greedy[Yi-1.5-9B]",
+     "regret": 0.0968148148148148,
+     "regret_CI": [
+      0.08009166666666682,
+      0.11385370370370385
+     ],
+     "picks_real_best_freq": 0.0
+    },
+    "leave_own_out": {
+     "tau": -0.45454545454545453,
+     "tau_CI": [
+      -0.5636363636363636,
+      -0.3090909090909091
+     ],
+     "chosen": "greedy[Qwen2.5-7B agent]",
+     "regret": 0.10307407407407405,
+     "regret_CI": [
+      0.06453611111111128,
+      0.11886296296296307
+     ],
+     "picks_real_best_freq": 0.0
+    }
+   },
+   "InternLM2.5-7B": {
+    "full_set": {
+     "tau": -0.4242424242424242,
+     "tau_CI": [
+      -0.5151515151515151,
+      -0.303030303030303
+     ],
+     "chosen": "greedy[InternLM2.5-7B]",
+     "regret": 0.09388888888888887,
+     "regret_CI": [
+      0.0768000000000001,
+      0.10998240740740753
+     ],
+     "picks_real_best_freq": 0.0
+    },
+    "leave_own_out": {
+     "tau": -0.4909090909090909,
+     "tau_CI": [
+      -0.6000000000000001,
+      -0.34545454545454546
+     ],
+     "chosen": "greedy[Qwen2.5-3B]",
+     "regret": 0.10118518518518516,
+     "regret_CI": [
+      0.08469259259259272,
+      0.11800925925925945
+     ],
+     "picks_real_best_freq": 0.0
+    }
+   },
+   "Qwen2.5-7B agent": {
+    "full_set": {
+     "tau": -0.5151515151515151,
+     "tau_CI": [
+      -0.6666666666666666,
+      -0.39393939393939387
+     ],
+     "chosen": "greedy[Qwen2.5-7B agent]",
+     "regret": 0.10307407407407405,
+     "regret_CI": [
+      0.08575462962962972,
+      0.12081851851851863
+     ],
+     "picks_real_best_freq": 0.0
+    },
+    "leave_own_out": {
+     "tau": -0.45454545454545453,
+     "tau_CI": [
+      -0.6363636363636364,
+      -0.38181818181818183
+     ],
+     "chosen": "greedy[Qwen2.5-32B agent]",
+     "regret": 0.07455555555555554,
+     "regret_CI": [
+      0.05973333333333345,
+      0.09005370370370386
+     ],
+     "picks_real_best_freq": 0.0
+    }
+   },
+   "Qwen2.5-32B agent": {
+    "full_set": {
+     "tau": -0.1212121212121212,
+     "tau_CI": [
+      -0.2727272727272727,
+      0.0
+     ],
+     "chosen": "greedy[Qwen2.5-32B agent]",
+     "regret": 0.07455555555555554,
+     "regret_CI": [
+      0.05973333333333345,
+      0.08810648148148165
+     ],
+     "picks_real_best_freq": 0.0
+    },
+    "leave_own_out": {
+     "tau": -0.3090909090909091,
+     "tau_CI": [
+      -0.45454545454545453,
+      -0.16363636363636364
+     ],
+     "chosen": "greedy[Qwen2.5-7B agent]",
+     "regret": 0.10307407407407405,
+     "regret_CI": [
+      0.08575462962962972,
+      0.12081851851851863
+     ],
+     "picks_real_best_freq": 0.0
+    }
+   },
+   "Qwen2.5-3B zero-shot (10-hist)": {
+    "full_set": {
+     "tau": -0.4848484848484848,
+     "tau_CI": [
+      -0.606060606060606,
+      -0.3875087300524881
+     ],
+     "chosen": "greedy[Qwen2.5-3B zero-shot (10-hist)]",
+     "regret": 0.09888888888888889,
+     "regret_CI": [
+      0.08260833333333349,
+      0.11599537037037047
+     ],
+     "picks_real_best_freq": 0.0
+    },
+    "leave_own_out": {
+     "tau": -0.4909090909090909,
+     "tau_CI": [
+      -0.6000000000000001,
+      -0.38181818181818183
+     ],
+     "chosen": "greedy[Qwen2.5-3B]",
+     "regret": 0.10118518518518516,
+     "regret_CI": [
+      0.08469259259259272,
+      0.11800925925925945
+     ],
+     "picks_real_best_freq": 0.0
+    }
+   }
+  },
+  "real_best": "greedy[Info-matched trained (cold-trained)]"
+ },
+ "cold_policy_neutral": {
+  "policies": {
+   "greedy[Trained MF (cold-trained)]": {
+    "real_value": 0.04674074074074074,
+    "CI": [
+     0.03870185185185179,
+     0.05574444444444438
+    ],
+    "real_best_freq": 0.008
+   },
+   "greedy[Trained DeepFM (cold-trained)]": {
+    "real_value": 0.05714814814814815,
+    "CI": [
+     0.047387962962962896,
+     0.06674074074074071
+    ],
+    "real_best_freq": 0.83
+   },
+   "greedy[Trained TwoTower (cold-trained)]": {
+    "real_value": 0.05481481481481481,
+    "CI": [
+     0.0448305555555555,
+     0.06500925925925925
+    ],
+    "real_best_freq": 0.14
+   },
+   "random": {
+    "real_value": 0.04625925925925926,
+    "CI": [
+     0.038329629629629575,
+     0.055437962962962856
+    ],
+    "real_best_freq": 0.022
+   }
+  },
+  "simulators": {
+   "Trained MF (cold-trained)": {
+    "full_set": {
+     "tau": 0.0,
+     "tau_CI": [
+      -0.6666666666666669,
+      0.3333333333333334
+     ],
+     "chosen": "greedy[Trained MF (cold-trained)]",
+     "regret": 0.010407407407407407,
+     "regret_CI": [
+      0.0012944444444444568,
+      0.01937222222222226
+     ],
+     "picks_real_best_freq": 0.008
+    },
+    "leave_own_out": {
+     "tau": 0.33333333333333337,
+     "tau_CI": [
+      -0.33333333333333337,
+      1.0
+     ],
+     "chosen": "greedy[Trained TwoTower (cold-trained)]",
+     "regret": 0.00233333333333334,
+     "regret_CI": [
+      0.0,
+      0.006315740740740747
+     ],
+     "picks_real_best_freq": 0.14
+    }
+   },
+   "Trained DeepFM (cold-trained)": {
+    "full_set": {
+     "tau": 1.0,
+     "tau_CI": [
+      0.0,
+      1.0
+     ],
+     "chosen": "greedy[Trained DeepFM (cold-trained)]",
+     "regret": 0.0,
+     "regret_CI": [
+      0.0,
+      0.0018342592592592714
+     ],
+     "picks_real_best_freq": 0.83
+    },
+    "leave_own_out": {
+     "tau": 1.0,
+     "tau_CI": [
+      -0.33333333333333337,
+      1.0
+     ],
+     "chosen": "greedy[Trained TwoTower (cold-trained)]",
+     "regret": 0.0,
+     "regret_CI": [
+      0.0,
+      0.0032277777777777387
+     ],
+     "picks_real_best_freq": 0.904
+    }
+   },
+   "Trained TwoTower (cold-trained)": {
+    "full_set": {
+     "tau": 0.6666666666666669,
+     "tau_CI": [
+      0.0,
+      1.0
+     ],
+     "chosen": "greedy[Trained TwoTower (cold-trained)]",
+     "regret": 0.00233333333333334,
+     "regret_CI": [
+      0.0,
+      0.006315740740740747
+     ],
+     "picks_real_best_freq": 0.14
+    },
+    "leave_own_out": {
+     "tau": 1.0,
+     "tau_CI": [
+      0.33333333333333337,
+      1.0
+     ],
+     "chosen": "greedy[Trained DeepFM (cold-trained)]",
+     "regret": 0.0,
+     "regret_CI": [
+      0.0,
+      0.00031759259259257826
+     ],
+     "picks_real_best_freq": 0.968
+    }
+   },
+   "Info-matched trained (cold-trained)": {
+    "full_set": {
+     "tau": 1.0,
+     "tau_CI": [
+      0.0,
+      1.0
+     ],
+     "chosen": "greedy[Trained DeepFM (cold-trained)]",
+     "regret": 0.0,
+     "regret_CI": [
+      0.0,
+      0.0018342592592592714
+     ],
+     "picks_real_best_freq": 0.83
+    },
+    "leave_own_out": {
+     "tau": 1.0,
+     "tau_CI": [
+      0.0,
+      1.0
+     ],
+     "chosen": "greedy[Trained DeepFM (cold-trained)]",
+     "regret": 0.0,
+     "regret_CI": [
+      0.0,
+      0.0018342592592592714
+     ],
+     "picks_real_best_freq": 0.83
+    }
+   },
+   "Qwen2.5-3B": {
+    "full_set": {
+     "tau": -0.3333333333333334,
+     "tau_CI": [
+      -1.0,
+      0.0
+     ],
+     "chosen": "greedy[Trained MF (cold-trained)]",
+     "regret": 0.010407407407407407,
+     "regret_CI": [
+      0.0007777777777777866,
+      0.019504629629629643
+     ],
+     "picks_real_best_freq": 0.014
+    },
+    "leave_own_out": {
+     "tau": -0.3333333333333334,
+     "tau_CI": [
+      -1.0,
+      0.0
+     ],
+     "chosen": "greedy[Trained MF (cold-trained)]",
+     "regret": 0.010407407407407407,
+     "regret_CI": [
+      0.0007777777777777866,
+      0.019504629629629643
+     ],
+     "picks_real_best_freq": 0.014
+    }
+   },
+   "Qwen2.5-7B": {
+    "full_set": {
+     "tau": -0.6666666666666669,
+     "tau_CI": [
+      -1.0,
+      0.0
+     ],
+     "chosen": "random",
+     "regret": 0.010888888888888892,
+     "regret_CI": [
+      0.0002592592592592785,
+      0.02098425925925926
+     ],
+     "picks_real_best_freq": 0.022
+    },
+    "leave_own_out": {
+     "tau": -0.6666666666666669,
+     "tau_CI": [
+      -1.0,
+      0.0
+     ],
+     "chosen": "random",
+     "regret": 0.010888888888888892,
+     "regret_CI": [
+      0.0002592592592592785,
+      0.02098425925925926
+     ],
+     "picks_real_best_freq": 0.022
+    }
+   },
+   "Yi-1.5-9B": {
+    "full_set": {
+     "tau": -0.3333333333333334,
+     "tau_CI": [
+      -1.0,
+      0.0
+     ],
+     "chosen": "greedy[Trained MF (cold-trained)]",
+     "regret": 0.010407407407407407,
+     "regret_CI": [
+      0.0012944444444444568,
+      0.01937222222222226
+     ],
+     "picks_real_best_freq": 0.008
+    },
+    "leave_own_out": {
+     "tau": -0.3333333333333334,
+     "tau_CI": [
+      -1.0,
+      0.0
+     ],
+     "chosen": "greedy[Trained MF (cold-trained)]",
+     "regret": 0.010407407407407407,
+     "regret_CI": [
+      0.0012944444444444568,
+      0.01937222222222226
+     ],
+     "picks_real_best_freq": 0.008
+    }
+   },
+   "InternLM2.5-7B": {
+    "full_set": {
+     "tau": -0.6666666666666669,
+     "tau_CI": [
+      -1.0,
+      0.0
+     ],
+     "chosen": "random",
+     "regret": 0.010888888888888892,
+     "regret_CI": [
+      0.002017592592592618,
+      0.020340740740740788
+     ],
+     "picks_real_best_freq": 0.016
+    },
+    "leave_own_out": {
+     "tau": -0.6666666666666669,
+     "tau_CI": [
+      -1.0,
+      0.0
+     ],
+     "chosen": "random",
+     "regret": 0.010888888888888892,
+     "regret_CI": [
+      0.002017592592592618,
+      0.020340740740740788
+     ],
+     "picks_real_best_freq": 0.016
+    }
+   },
+   "Qwen2.5-7B agent": {
+    "full_set": {
+     "tau": -0.3333333333333334,
+     "tau_CI": [
+      -1.0,
+      0.0
+     ],
+     "chosen": "greedy[Trained MF (cold-trained)]",
+     "regret": 0.010407407407407407,
+     "regret_CI": [
+      0.0012944444444444568,
+      0.01937222222222226
+     ],
+     "picks_real_best_freq": 0.008
+    },
+    "leave_own_out": {
+     "tau": -0.3333333333333334,
+     "tau_CI": [
+      -1.0,
+      0.0
+     ],
+     "chosen": "greedy[Trained MF (cold-trained)]",
+     "regret": 0.010407407407407407,
+     "regret_CI": [
+      0.0012944444444444568,
+      0.01937222222222226
+     ],
+     "picks_real_best_freq": 0.008
+    }
+   },
+   "Qwen2.5-32B agent": {
+    "full_set": {
+     "tau": 0.0,
+     "tau_CI": [
+      -0.6666666666666669,
+      0.5083333333333259
+     ],
+     "chosen": "greedy[Trained MF (cold-trained)]",
+     "regret": 0.010407407407407407,
+     "regret_CI": [
+      0.0,
+      0.01937222222222226
+     ],
+     "picks_real_best_freq": 0.028
+    },
+    "leave_own_out": {
+     "tau": 0.0,
+     "tau_CI": [
+      -0.6666666666666669,
+      0.5083333333333259
+     ],
+     "chosen": "greedy[Trained MF (cold-trained)]",
+     "regret": 0.010407407407407407,
+     "regret_CI": [
+      0.0,
+      0.01937222222222226
+     ],
+     "picks_real_best_freq": 0.028
+    }
+   },
+   "Qwen2.5-3B zero-shot (10-hist)": {
+    "full_set": {
+     "tau": -0.6666666666666669,
+     "tau_CI": [
+      -1.0,
+      0.0
+     ],
+     "chosen": "random",
+     "regret": 0.010888888888888892,
+     "regret_CI": [
+      0.0013574074074074204,
+      0.02098425925925926
+     ],
+     "picks_real_best_freq": 0.018
+    },
+    "leave_own_out": {
+     "tau": -0.6666666666666669,
+     "tau_CI": [
+      -1.0,
+      0.0
+     ],
+     "chosen": "random",
+     "regret": 0.010888888888888892,
+     "regret_CI": [
+      0.0013574074074074204,
+      0.02098425925925926
+     ],
+     "picks_real_best_freq": 0.018
+    }
+   }
+  },
+  "real_best": "greedy[Trained DeepFM (cold-trained)]"
+ },
+ "warm_prediction": {
+  "Trained MF (cold-trained)": {
+   "AUC": 0.8136210561800938,
+   "per_user_AUC": 0.7413517281510461,
+   "within_duration_bins": 0.7484431477911391
+  },
+  "Trained DeepFM (cold-trained)": {
+   "AUC": 0.8260652912863585,
+   "per_user_AUC": 0.7450766984663791,
+   "within_duration_bins": 0.7746643985482456
+  },
+  "Trained TwoTower (cold-trained)": {
+   "AUC": 0.8054633131828912,
+   "per_user_AUC": 0.7333133671669619,
+   "within_duration_bins": 0.7484843841408046
+  },
+  "Info-matched trained (cold-trained)": {
+   "AUC": 0.8041512680753309,
+   "per_user_AUC": 0.725531616270487,
+   "within_duration_bins": 0.7412012442744579
+  },
+  "Qwen2.5-3B": {
+   "AUC": 0.48347405358915074,
+   "per_user_AUC": 0.4960099664576446,
+   "within_duration_bins": 0.49337307324755914
+  },
+  "Qwen2.5-7B": {
+   "AUC": 0.4789043609730349,
+   "per_user_AUC": 0.4342122510857867,
+   "within_duration_bins": 0.5195265653334917
+  },
+  "Yi-1.5-9B": {
+   "AUC": 0.37283652631538033,
+   "per_user_AUC": 0.46749664708836175,
+   "within_duration_bins": 0.372490565364136
+  },
+  "InternLM2.5-7B": {
+   "AUC": 0.542233635641971,
+   "per_user_AUC": 0.4871473158991944,
+   "within_duration_bins": 0.5600450807397869
+  },
+  "Qwen2.5-7B agent": {
+   "AUC": 0.4592927019093842,
+   "per_user_AUC": 0.4441465993384809,
+   "within_duration_bins": 0.4995068768877339
+  },
+  "Qwen2.5-32B agent": {
+   "AUC": 0.5941766842704529,
+   "per_user_AUC": 0.5590676957719255,
+   "within_duration_bins": 0.5731531317270939
+  },
+  "Qwen2.5-3B zero-shot (10-hist)": {
+   "AUC": 0.48621425423300796,
+   "per_user_AUC": 0.4893609817292174,
+   "within_duration_bins": 0.5001102433046779
+  },
+  "Trained DeepFM (all data)": {
+   "AUC": 0.8257109929861308,
+   "per_user_AUC": 0.7448920606167261,
+   "within_duration_bins": 0.775325225771722
+  },
+  "Fine-tuned Qwen2.5-3B (all data)": {
+   "AUC": 0.7896399142436075,
+   "per_user_AUC": 0.7045973518241878,
+   "within_duration_bins": 0.7450494405952051
+  }
+ },
+ "warm_policy_full": {
+  "policies": {
+   "greedy[Trained MF (cold-trained)]": {
+    "real_value": 0.12908333333333333,
+    "CI": [
+     0.11226296296296304,
+     0.1458303240740743
+    ],
+    "real_best_freq": 0.152
+   },
+   "greedy[Trained DeepFM (cold-trained)]": {
+    "real_value": 0.13182407407407407,
+    "CI": [
+     0.11506226851851857,
+     0.15088958333333347
+    ],
+    "real_best_freq": 0.842
+   },
+   "greedy[Trained TwoTower (cold-trained)]": {
+    "real_value": 0.11259259259259259,
+    "CI": [
+     0.09786944444444452,
+     0.127576851851852
+    ],
+    "real_best_freq": 0.0
+   },
+   "greedy[Info-matched trained (cold-trained)]": {
+    "real_value": 0.12203703703703704,
+    "CI": [
+     0.10671944444444449,
+     0.1395611111111113
+    ],
+    "real_best_freq": 0.006
+   },
+   "greedy[Qwen2.5-3B]": {
+    "real_value": 0.05251851851851852,
+    "CI": [
+     0.04281111111111105,
+     0.06207407407407406
+    ],
+    "real_best_freq": 0.0
+   },
+   "greedy[Qwen2.5-7B]": {
+    "real_value": 0.02837037037037037,
+    "CI": [
+     0.022017592592592575,
+     0.03570370370370368
+    ],
+    "real_best_freq": 0.0
+   },
+   "greedy[Yi-1.5-9B]": {
+    "real_value": 0.03448148148148148,
+    "CI": [
+     0.02703703703703701,
+     0.04216759259259255
+    ],
+    "real_best_freq": 0.0
+   },
+   "greedy[InternLM2.5-7B]": {
+    "real_value": 0.03637037037037037,
+    "CI": [
+     0.028350925925925908,
+     0.04435277777777773
+    ],
+    "real_best_freq": 0.0
+   },
+   "greedy[Qwen2.5-7B agent]": {
+    "real_value": 0.03566666666666667,
+    "CI": [
+     0.027666666666666645,
+     0.044174999999999943
+    ],
+    "real_best_freq": 0.0
+   },
+   "greedy[Qwen2.5-32B agent]": {
+    "real_value": 0.052000000000000005,
+    "CI": [
+     0.04320277777777771,
+     0.06193518518518516
+    ],
+    "real_best_freq": 0.0
+   },
+   "greedy[Qwen2.5-3B zero-shot (10-hist)]": {
+    "real_value": 0.0527037037037037,
+    "CI": [
+     0.04418333333333327,
+     0.06149259259259259
+    ],
+    "real_best_freq": 0.0
+   },
+   "popularity": {
+    "real_value": 0.03451851851851852,
+    "CI": [
+     0.027074074074074056,
+     0.04198611111111106
+    ],
+    "real_best_freq": 0.0
+   },
+   "random": {
+    "real_value": 0.04437037037037037,
+    "CI": [
+     0.03553055555555552,
+     0.05403888888888884
+    ],
+    "real_best_freq": 0.0
+   }
+  },
+  "simulators": {
+   "Trained MF (cold-trained)": {
+    "full_set": {
+     "tau": 0.7435897435897434,
+     "tau_CI": [
+      0.6878858841992554,
+      0.8974358974358972
+     ],
+     "chosen": "greedy[Trained MF (cold-trained)]",
+     "regret": 0.002740740740740738,
+     "regret_CI": [
+      0.0,
+      0.008278703703703667
+     ],
+     "picks_real_best_freq": 0.152
+    },
+    "leave_own_out": {
+     "tau": 0.7272727272727272,
+     "tau_CI": [
+      0.6363636363636362,
+      0.909090909090909
+     ],
+     "chosen": "greedy[Trained DeepFM (cold-trained)]",
+     "regret": 0.0,
+     "regret_CI": [
+      0.0,
+      0.0
+     ],
+     "picks_real_best_freq": 0.994
+    }
+   },
+   "Trained DeepFM (cold-trained)": {
+    "full_set": {
+     "tau": 0.8205128205128204,
+     "tau_CI": [
+      0.7179487179487178,
+      0.9329879595139232
+     ],
+     "chosen": "greedy[Trained DeepFM (cold-trained)]",
+     "regret": 0.0,
+     "regret_CI": [
+      0.0,
+      0.0026333333333333413
+     ],
+     "picks_real_best_freq": 0.842
+    },
+    "leave_own_out": {
+     "tau": 0.7878787878787877,
+     "tau_CI": [
+      0.6666666666666666,
+      0.9393939393939392
+     ],
+     "chosen": "greedy[Trained MF (cold-trained)]",
+     "regret": 0.0,
+     "regret_CI": [
+      0.0,
+      0.0012009259259260093
+     ],
+     "picks_real_best_freq": 0.962
+    }
+   },
+   "Trained TwoTower (cold-trained)": {
+    "full_set": {
+     "tau": 0.7948717948717947,
+     "tau_CI": [
+      0.6666666666666665,
+      0.8717948717948716
+     ],
+     "chosen": "greedy[Trained TwoTower (cold-trained)]",
+     "regret": 0.019231481481481474,
+     "regret_CI": [
+      0.01078958333333331,
+      0.028578703703703717
+     ],
+     "picks_real_best_freq": 0.0
+    },
+    "leave_own_out": {
+     "tau": 0.8484848484848484,
+     "tau_CI": [
+      0.6969696969696969,
+      0.9393939393939392
+     ],
+     "chosen": "greedy[Trained DeepFM (cold-trained)]",
+     "regret": 0.0,
+     "regret_CI": [
+      0.0,
+      0.005851851851851826
+     ],
+     "picks_real_best_freq": 0.69
+    }
+   },
+   "Info-matched trained (cold-trained)": {
+    "full_set": {
+     "tau": 0.7948717948717947,
+     "tau_CI": [
+      0.6923076923076922,
+      0.8974358974358972
+     ],
+     "chosen": "greedy[Info-matched trained (cold-trained)]",
+     "regret": 0.009787037037037025,
+     "regret_CI": [
+      0.002573611111111088,
+      0.017653472222222254
+     ],
+     "picks_real_best_freq": 0.006
+    },
+    "leave_own_out": {
+     "tau": 0.8181818181818181,
+     "tau_CI": [
+      0.6969696969696969,
+      0.9393939393939392
+     ],
+     "chosen": "greedy[Trained DeepFM (cold-trained)]",
+     "regret": 0.0,
+     "regret_CI": [
+      0.0,
+      0.0026333333333333413
+     ],
+     "picks_real_best_freq": 0.848
+    }
+   },
+   "Qwen2.5-3B": {
+    "full_set": {
+     "tau": -0.3589743589743589,
+     "tau_CI": [
+      -0.5384615384615383,
+      -0.282051282051282
+     ],
+     "chosen": "greedy[Qwen2.5-3B]",
+     "regret": 0.07930555555555555,
+     "regret_CI": [
+      0.06542939814814834,
+      0.09622060185185208
+     ],
+     "picks_real_best_freq": 0.0
+    },
+    "leave_own_out": {
+     "tau": -0.4545454545454545,
+     "tau_CI": [
+      -0.6363636363636362,
+      -0.39393939393939387
+     ],
+     "chosen": "greedy[Qwen2.5-3B zero-shot (10-hist)]",
+     "regret": 0.07912037037037037,
+     "regret_CI": [
+      0.06534467592592605,
+      0.09722013888888908
+     ],
+     "picks_real_best_freq": 0.0
+    }
+   },
+   "Qwen2.5-7B": {
+    "full_set": {
+     "tau": -0.5128205128205127,
+     "tau_CI": [
+      -0.6666666666666665,
+      -0.4358974358974358
+     ],
+     "chosen": "greedy[Qwen2.5-7B]",
+     "regret": 0.1034537037037037,
+     "regret_CI": [
+      0.0883280092592594,
+      0.12123634259259275
+     ],
+     "picks_real_best_freq": 0.0
+    },
+    "leave_own_out": {
+     "tau": -0.4242424242424242,
+     "tau_CI": [
+      -0.606060606060606,
+      -0.3636363636363636
+     ],
+     "chosen": "greedy[Qwen2.5-7B agent]",
+     "regret": 0.09615740740740739,
+     "regret_CI": [
+      0.07963402777777788,
+      0.11490787037037052
+     ],
+     "picks_real_best_freq": 0.0
+    }
+   },
+   "Yi-1.5-9B": {
+    "full_set": {
+     "tau": -0.564102564102564,
+     "tau_CI": [
+      -0.6153846153846153,
+      -0.3846153846153845
+     ],
+     "chosen": "greedy[Yi-1.5-9B]",
+     "regret": 0.09734259259259259,
+     "regret_CI": [
+      0.08392893518518532,
+      0.11432662037037063
+     ],
+     "picks_real_best_freq": 0.0
+    },
+    "leave_own_out": {
+     "tau": -0.5151515151515151,
+     "tau_CI": [
+      -0.606060606060606,
+      -0.3636363636363636
+     ],
+     "chosen": "greedy[Qwen2.5-7B agent]",
+     "regret": 0.09615740740740739,
+     "regret_CI": [
+      0.07963402777777788,
+      0.11490787037037052
+     ],
+     "picks_real_best_freq": 0.0
+    }
+   },
+   "InternLM2.5-7B": {
+    "full_set": {
+     "tau": -0.3589743589743589,
+     "tau_CI": [
+      -0.564102564102564,
+      -0.30769230769230765
+     ],
+     "chosen": "greedy[InternLM2.5-7B]",
+     "regret": 0.0954537037037037,
+     "regret_CI": [
+      0.08096481481481496,
+      0.1135384259259261
+     ],
+     "picks_real_best_freq": 0.0
+    },
+    "leave_own_out": {
+     "tau": -0.3636363636363636,
+     "tau_CI": [
+      -0.5454545454545454,
+      -0.303030303030303
+     ],
+     "chosen": "greedy[Qwen2.5-7B]",
+     "regret": 0.1034537037037037,
+     "regret_CI": [
+      0.07309907407407432,
+      0.1206131944444446
+     ],
+     "picks_real_best_freq": 0.0
+    }
+   },
+   "Qwen2.5-7B agent": {
+    "full_set": {
+     "tau": -0.4871794871794871,
+     "tau_CI": [
+      -0.5897435897435896,
+      -0.3589743589743589
+     ],
+     "chosen": "greedy[Qwen2.5-7B agent]",
+     "regret": 0.09615740740740739,
+     "regret_CI": [
+      0.07963402777777788,
+      0.11490787037037052
+     ],
+     "picks_real_best_freq": 0.0
+    },
+    "leave_own_out": {
+     "tau": -0.4848484848484848,
+     "tau_CI": [
+      -0.5757575757575757,
+      -0.3636363636363636
+     ],
+     "chosen": "greedy[Qwen2.5-7B]",
+     "regret": 0.1034537037037037,
+     "regret_CI": [
+      0.07213310185185208,
+      0.1206131944444446
+     ],
+     "picks_real_best_freq": 0.0
+    }
+   },
+   "Qwen2.5-32B agent": {
+    "full_set": {
+     "tau": -0.17948717948717946,
+     "tau_CI": [
+      -0.282051282051282,
+      -0.05128205128205127
+     ],
+     "chosen": "greedy[Qwen2.5-32B agent]",
+     "regret": 0.07982407407407406,
+     "regret_CI": [
+      0.06512199074074085,
+      0.0976796296296298
+     ],
+     "picks_real_best_freq": 0.0
+    },
+    "leave_own_out": {
+     "tau": -0.2121212121212121,
+     "tau_CI": [
+      -0.3333333333333333,
+      -0.10530303030303098
+     ],
+     "chosen": "greedy[Qwen2.5-7B agent]",
+     "regret": 0.09615740740740739,
+     "regret_CI": [
+      0.07963402777777788,
+      0.11490787037037052
+     ],
+     "picks_real_best_freq": 0.0
+    }
+   },
+   "Qwen2.5-3B zero-shot (10-hist)": {
+    "full_set": {
+     "tau": -0.30769230769230765,
+     "tau_CI": [
+      -0.4871794871794871,
+      -0.282051282051282
+     ],
+     "chosen": "greedy[Qwen2.5-3B zero-shot (10-hist)]",
+     "regret": 0.07912037037037037,
+     "regret_CI": [
+      0.06534467592592605,
+      0.09722013888888908
+     ],
+     "picks_real_best_freq": 0.0
+    },
+    "leave_own_out": {
+     "tau": -0.4242424242424242,
+     "tau_CI": [
+      -0.606060606060606,
+      -0.3636363636363636
+     ],
+     "chosen": "greedy[Qwen2.5-3B]",
+     "regret": 0.07930555555555555,
+     "regret_CI": [
+      0.06542939814814834,
+      0.09622060185185208
+     ],
+     "picks_real_best_freq": 0.0
+    }
+   }
+  },
+  "real_best": "greedy[Trained DeepFM (cold-trained)]"
+ },
+ "warm_policy_neutral": {
+  "policies": {
+   "greedy[Trained MF (cold-trained)]": {
+    "real_value": 0.12908333333333333,
+    "CI": [
+     0.11226296296296304,
+     0.1458303240740743
+    ],
+    "real_best_freq": 0.152
+   },
+   "greedy[Trained DeepFM (cold-trained)]": {
+    "real_value": 0.13182407407407407,
+    "CI": [
+     0.11506226851851857,
+     0.15088958333333347
+    ],
+    "real_best_freq": 0.848
+   },
+   "greedy[Trained TwoTower (cold-trained)]": {
+    "real_value": 0.11259259259259259,
+    "CI": [
+     0.09786944444444452,
+     0.127576851851852
+    ],
+    "real_best_freq": 0.0
+   },
+   "popularity": {
+    "real_value": 0.03451851851851852,
+    "CI": [
+     0.027074074074074056,
+     0.04198611111111106
+    ],
+    "real_best_freq": 0.0
+   },
+   "random": {
+    "real_value": 0.04437037037037037,
+    "CI": [
+     0.03553055555555552,
+     0.05403888888888884
+    ],
+    "real_best_freq": 0.0
+   }
+  },
+  "simulators": {
+   "Trained MF (cold-trained)": {
+    "full_set": {
+     "tau": 0.7999999999999999,
+     "tau_CI": [
+      0.7999999999999999,
+      0.9999999999999999
+     ],
+     "chosen": "greedy[Trained MF (cold-trained)]",
+     "regret": 0.002740740740740738,
+     "regret_CI": [
+      0.0,
+      0.008278703703703667
+     ],
+     "picks_real_best_freq": 0.152
+    },
+    "leave_own_out": {
+     "tau": 1.0,
+     "tau_CI": [
+      1.0,
+      1.0
+     ],
+     "chosen": "greedy[Trained DeepFM (cold-trained)]",
+     "regret": 0.0,
+     "regret_CI": [
+      0.0,
+      0.0
+     ],
+     "picks_real_best_freq": 1.0
+    }
+   },
+   "Trained DeepFM (cold-trained)": {
+    "full_set": {
+     "tau": 0.9999999999999999,
+     "tau_CI": [
+      0.7999999999999999,
+      0.9999999999999999
+     ],
+     "chosen": "greedy[Trained DeepFM (cold-trained)]",
+     "regret": 0.0,
+     "regret_CI": [
+      0.0,
+      0.0026333333333333413
+     ],
+     "picks_real_best_freq": 0.848
+    },
+    "leave_own_out": {
+     "tau": 1.0,
+     "tau_CI": [
+      1.0,
+      1.0
+     ],
+     "chosen": "greedy[Trained MF (cold-trained)]",
+     "regret": 0.0,
+     "regret_CI": [
+      0.0,
+      0.0
+     ],
+     "picks_real_best_freq": 0.998
+    }
+   },
+   "Trained TwoTower (cold-trained)": {
+    "full_set": {
+     "tau": 0.6,
+     "tau_CI": [
+      0.39999999999999997,
+      0.6
+     ],
+     "chosen": "greedy[Trained TwoTower (cold-trained)]",
+     "regret": 0.019231481481481474,
+     "regret_CI": [
+      0.01078958333333331,
+      0.028539814814814917
+     ],
+     "picks_real_best_freq": 0.0
+    },
+    "leave_own_out": {
+     "tau": 1.0,
+     "tau_CI": [
+      0.6666666666666669,
+      1.0
+     ],
+     "chosen": "greedy[Trained DeepFM (cold-trained)]",
+     "regret": 0.0,
+     "regret_CI": [
+      0.0,
+      0.005851851851851826
+     ],
+     "picks_real_best_freq": 0.694
+    }
+   },
+   "Info-matched trained (cold-trained)": {
+    "full_set": {
+     "tau": 0.9999999999999999,
+     "tau_CI": [
+      0.7999999999999999,
+      0.9999999999999999
+     ],
+     "chosen": "greedy[Trained DeepFM (cold-trained)]",
+     "regret": 0.0,
+     "regret_CI": [
+      0.0,
+      0.0026333333333333413
+     ],
+     "picks_real_best_freq": 0.848
+    },
+    "leave_own_out": {
+     "tau": 0.9999999999999999,
+     "tau_CI": [
+      0.7999999999999999,
+      0.9999999999999999
+     ],
+     "chosen": "greedy[Trained DeepFM (cold-trained)]",
+     "regret": 0.0,
+     "regret_CI": [
+      0.0,
+      0.0026333333333333413
+     ],
+     "picks_real_best_freq": 0.848
+    }
+   },
+   "Qwen2.5-3B": {
+    "full_set": {
+     "tau": -0.7999999999999999,
+     "tau_CI": [
+      -0.9999999999999999,
+      -0.6
+     ],
+     "chosen": "popularity",
+     "regret": 0.09730555555555555,
+     "regret_CI": [
+      0.08315416666666682,
+      0.11456666666666682
+     ],
+     "picks_real_best_freq": 0.0
+    },
+    "leave_own_out": {
+     "tau": -0.7999999999999999,
+     "tau_CI": [
+      -0.9999999999999999,
+      -0.6
+     ],
+     "chosen": "popularity",
+     "regret": 0.09730555555555555,
+     "regret_CI": [
+      0.08315416666666682,
+      0.11456666666666682
+     ],
+     "picks_real_best_freq": 0.0
+    }
+   },
+   "Qwen2.5-7B": {
+    "full_set": {
+     "tau": -0.6,
+     "tau_CI": [
+      -0.7999999999999999,
+      -0.6
+     ],
+     "chosen": "random",
+     "regret": 0.0874537037037037,
+     "regret_CI": [
+      0.07338078703703728,
+      0.10449768518518543
+     ],
+     "picks_real_best_freq": 0.0
+    },
+    "leave_own_out": {
+     "tau": -0.6,
+     "tau_CI": [
+      -0.7999999999999999,
+      -0.6
+     ],
+     "chosen": "random",
+     "regret": 0.0874537037037037,
+     "regret_CI": [
+      0.07338078703703728,
+      0.10449768518518543
+     ],
+     "picks_real_best_freq": 0.0
+    }
+   },
+   "Yi-1.5-9B": {
+    "full_set": {
+     "tau": -0.6,
+     "tau_CI": [
+      -0.6,
+      -0.39999999999999997
+     ],
+     "chosen": "random",
+     "regret": 0.0874537037037037,
+     "regret_CI": [
+      0.07338078703703728,
+      0.10449768518518543
+     ],
+     "picks_real_best_freq": 0.0
+    },
+    "leave_own_out": {
+     "tau": -0.6,
+     "tau_CI": [
+      -0.6,
+      -0.39999999999999997
+     ],
+     "chosen": "random",
+     "regret": 0.0874537037037037,
+     "regret_CI": [
+      0.07338078703703728,
+      0.10449768518518543
+     ],
+     "picks_real_best_freq": 0.0
+    }
+   },
+   "InternLM2.5-7B": {
+    "full_set": {
+     "tau": -0.39999999999999997,
+     "tau_CI": [
+      -0.6,
+      -0.19999999999999998
+     ],
+     "chosen": "popularity",
+     "regret": 0.09730555555555555,
+     "regret_CI": [
+      0.08315416666666682,
+      0.11456666666666682
+     ],
+     "picks_real_best_freq": 0.0
+    },
+    "leave_own_out": {
+     "tau": -0.39999999999999997,
+     "tau_CI": [
+      -0.6,
+      -0.19999999999999998
+     ],
+     "chosen": "popularity",
+     "regret": 0.09730555555555555,
+     "regret_CI": [
+      0.08315416666666682,
+      0.11456666666666682
+     ],
+     "picks_real_best_freq": 0.0
+    }
+   },
+   "Qwen2.5-7B agent": {
+    "full_set": {
+     "tau": -0.6,
+     "tau_CI": [
+      -0.7999999999999999,
+      -0.39999999999999997
+     ],
+     "chosen": "random",
+     "regret": 0.0874537037037037,
+     "regret_CI": [
+      0.07338078703703728,
+      0.10449768518518543
+     ],
+     "picks_real_best_freq": 0.0
+    },
+    "leave_own_out": {
+     "tau": -0.6,
+     "tau_CI": [
+      -0.7999999999999999,
+      -0.39999999999999997
+     ],
+     "chosen": "random",
+     "regret": 0.0874537037037037,
+     "regret_CI": [
+      0.07338078703703728,
+      0.10449768518518543
+     ],
+     "picks_real_best_freq": 0.0
+    }
+   },
+   "Qwen2.5-32B agent": {
+    "full_set": {
+     "tau": 0.6,
+     "tau_CI": [
+      0.39999999999999997,
+      0.6
+     ],
+     "chosen": "greedy[Trained TwoTower (cold-trained)]",
+     "regret": 0.019231481481481474,
+     "regret_CI": [
+      0.01078958333333331,
+      0.028539814814814917
+     ],
+     "picks_real_best_freq": 0.0
+    },
+    "leave_own_out": {
+     "tau": 0.6,
+     "tau_CI": [
+      0.39999999999999997,
+      0.6
+     ],
+     "chosen": "greedy[Trained TwoTower (cold-trained)]",
+     "regret": 0.019231481481481474,
+     "regret_CI": [
+      0.01078958333333331,
+      0.028539814814814917
+     ],
+     "picks_real_best_freq": 0.0
+    }
+   },
+   "Qwen2.5-3B zero-shot (10-hist)": {
+    "full_set": {
+     "tau": -0.6,
+     "tau_CI": [
+      -0.9999999999999999,
+      -0.6
+     ],
+     "chosen": "popularity",
+     "regret": 0.09730555555555555,
+     "regret_CI": [
+      0.08315416666666682,
+      0.11456666666666682
+     ],
+     "picks_real_best_freq": 0.0
+    },
+    "leave_own_out": {
+     "tau": -0.6,
+     "tau_CI": [
+      -0.9999999999999999,
+      -0.6
+     ],
+     "chosen": "popularity",
+     "regret": 0.09730555555555555,
+     "regret_CI": [
+      0.08315416666666682,
+      0.11456666666666682
+     ],
+     "picks_real_best_freq": 0.0
+    }
+   }
+  },
+  "real_best": "greedy[Trained DeepFM (cold-trained)]"
+ }
+}

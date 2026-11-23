@@ -1,0 +1,31 @@
+{
+ "nU": 27285,
+ "nI": 7583,
+ "C": 44,
+ "n_small_users": 4000,
+ "n_small_items": 7517,
+ "dev": 1200,
+ "test": 2800,
+ "train_rows": 1148672,
+ "val_rows": 287168,
+ "small_base_rate": 0.08496880531311035,
+ "logged_base_rate_train": 0.3367105722427368,
+ "args": {
+  "stage": "learned",
+  "llm_dir": "./llm_out",
+  "data_dir": "/kaggle/working/kuairec_data",
+  "out": "/kaggle/working/audit_out",
+  "seeds": "0,1,2,3,4",
+  "members": 5,
+  "epochs": 4,
+  "batch": 8192,
+  "lr": 0.002,
+  "l2": 1e-06,
+  "mc": 10,
+  "val_rows": 1000000,
+  "quick": false,
+  "dataset": "kuairand",
+  "max_gt_users": 4000,
+  "seed_list": "<function main.<locals>.<lambda> at 0x7f832b71c900>"
+ }
+}

@@ -16,3 +16,20 @@ kaggle_kuairec/
 kaggle_out/
 cares_out_smoke*/
 *.log
+
+# --- added 2026-11-23 for GitHub push ---
+# third-party datasets (own licenses; download separately)
+audit/*_local/
+audit/kaggle_kernel/
+audit/kk_*/
+# heavy artifacts: prediction arrays, model weights, prompt dumps, archives
+*.npz
+*.safetensors
+*.zip
+*.tar.gz
+lora_adapter/
+prompts*.json
+mind_prompts.json
+ft_eval.json
+release_anon/
+paper_b/build.log

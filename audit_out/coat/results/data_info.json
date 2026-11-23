@@ -1,0 +1,31 @@
+{
+ "nU": 290,
+ "nI": 300,
+ "C": 16,
+ "n_small_users": 290,
+ "n_small_items": 300,
+ "dev": 87,
+ "test": 203,
+ "train_rows": 5275,
+ "val_rows": 1319,
+ "small_base_rate": 0.18534483015537262,
+ "logged_base_rate_train": 0.27336493134498596,
+ "args": {
+  "stage": "all",
+  "llm_dir": "./llm_out",
+  "data_dir": "coat_local",
+  "out": "../audit_out/coat",
+  "seeds": "0,1,2,3,4",
+  "members": 5,
+  "epochs": 40,
+  "batch": 256,
+  "lr": 0.002,
+  "l2": 1e-06,
+  "mc": 10,
+  "val_rows": 1000000,
+  "quick": false,
+  "dataset": "coat",
+  "max_gt_users": 4000,
+  "seed_list": "<function main.<locals>.<lambda> at 0x000001AD9E894180>"
+ }
+}

@@ -1,0 +1,765 @@
+{
+ "300users": {
+  "policies": [
+   "greedy[Learned:MF]",
+   "greedy[Learned:DeepFM]",
+   "greedy[Learned:TwoTower]",
+   "greedy[LLM:Qwen2.5-3B-Instruct]",
+   "greedy[LLM:Qwen2.5-7B-Instruct]",
+   "greedy[LLM:Yi-1.5-9B-Chat]",
+   "greedy[LLM:internlm2_5-7b-chat]",
+   "greedy[LLM:Qwen2.5-7B-Instruct_enjoy]",
+   "greedy[LLM:Qwen2.5-7B-Instruct_fewshot]",
+   "greedy[LLM:Qwen2.5-7B-Instruct_prob]",
+   "greedy[LLM:Qwen2.5-3B_zeroshot_10hist]",
+   "greedy[LLM:Qwen2.5-3B_finetuned]",
+   "popularity",
+   "random",
+   "diverse[DeepFM]"
+  ],
+  "real_value": {
+   "greedy[Learned:MF]": 0.1487,
+   "greedy[Learned:DeepFM]": 0.1546,
+   "greedy[Learned:TwoTower]": 0.1237,
+   "greedy[LLM:Qwen2.5-3B-Instruct]": 0.0516,
+   "greedy[LLM:Qwen2.5-7B-Instruct]": 0.0237,
+   "greedy[LLM:Yi-1.5-9B-Chat]": 0.0351,
+   "greedy[LLM:internlm2_5-7b-chat]": 0.0407,
+   "greedy[LLM:Qwen2.5-7B-Instruct_enjoy]": 0.0337,
+   "greedy[LLM:Qwen2.5-7B-Instruct_fewshot]": 0.035,
+   "greedy[LLM:Qwen2.5-7B-Instruct_prob]": 0.027,
+   "greedy[LLM:Qwen2.5-3B_zeroshot_10hist]": 0.05,
+   "greedy[LLM:Qwen2.5-3B_finetuned]": 0.1488,
+   "popularity": 0.033,
+   "random": 0.0437,
+   "diverse[DeepFM]": 0.1138
+  },
+  "by_simulator": {
+   "Learned:MF": {
+    "kendall_tau": 0.9047619047619049,
+    "kendall_CI": [
+     0.7904761904761906,
+     0.9428571428571428
+    ],
+    "spearman": 0.9749999999999999,
+    "picks_real_winner": false,
+    "winner_agreement_boot": 0.012,
+    "its_winner": "greedy[Learned:MF]",
+    "leave_own_out": {
+     "kendall_tau": 0.9340659340659341,
+     "picks_real_winner": true,
+     "its_winner": "greedy[Learned:DeepFM]"
+    }
+   },
+   "Learned:DeepFM": {
+    "kendall_tau": 0.8666666666666667,
+    "kendall_CI": [
+     0.7714285714285715,
+     0.9428571428571428
+    ],
+    "spearman": 0.9678571428571429,
+    "picks_real_winner": true,
+    "winner_agreement_boot": 0.857,
+    "its_winner": "greedy[Learned:DeepFM]",
+    "leave_own_out": {
+     "kendall_tau": 0.8461538461538461,
+     "picks_real_winner": false,
+     "its_winner": "greedy[Learned:MF]"
+    }
+   },
+   "Learned:TwoTower": {
+    "kendall_tau": 0.8285714285714286,
+    "kendall_CI": [
+     0.7142857142857143,
+     0.8857142857142857
+    ],
+    "spearman": 0.9535714285714283,
+    "picks_real_winner": false,
+    "winner_agreement_boot": 0.0,
+    "its_winner": "greedy[Learned:TwoTower]",
+    "leave_own_out": {
+     "kendall_tau": 0.8681318681318682,
+     "picks_real_winner": true,
+     "its_winner": "greedy[Learned:DeepFM]"
+    }
+   },
+   "LLM:Qwen2.5-3B-Instruct": {
+    "kendall_tau": 0.2761904761904762,
+    "kendall_CI": [
+     0.1619047619047619,
+     0.3904761904761905
+    ],
+    "spearman": 0.4464285714285714,
+    "picks_real_winner": false,
+    "winner_agreement_boot": 0.0,
+    "its_winner": "greedy[Learned:TwoTower]",
+    "leave_own_out": {
+     "kendall_tau": 0.3626373626373627,
+     "picks_real_winner": false,
+     "its_winner": "greedy[Learned:TwoTower]"
+    }
+   },
+   "LLM:Qwen2.5-7B-Instruct": {
+    "kendall_tau": 0.48571428571428577,
+    "kendall_CI": [
+     0.40952380952380957,
+     0.6000000000000001
+    ],
+    "spearman": 0.6107142857142855,
+    "picks_real_winner": false,
+    "winner_agreement_boot": 0.0,
+    "its_winner": "popularity",
+    "leave_own_out": {
+     "kendall_tau": 0.4065934065934066,
+     "picks_real_winner": false,
+     "its_winner": "popularity"
+    }
+   },
+   "LLM:Yi-1.5-9B-Chat": {
+    "kendall_tau": 0.2761904761904762,
+    "kendall_CI": [
+     0.23761904761904767,
+     0.40952380952380957
+    ],
+    "spearman": 0.4071428571428571,
+    "picks_real_winner": false,
+    "winner_agreement_boot": 0.0,
+    "its_winner": "popularity",
+    "leave_own_out": {
+     "kendall_tau": 0.27472527472527475,
+     "picks_real_winner": false,
+     "its_winner": "popularity"
+    }
+   },
+   "LLM:internlm2_5-7b-chat": {
+    "kendall_tau": -0.2571428571428572,
+    "kendall_CI": [
+     -0.37142857142857144,
+     -0.18095238095238098
+    ],
+    "spearman": -0.39642857142857135,
+    "picks_real_winner": false,
+    "winner_agreement_boot": 0.0,
+    "its_winner": "greedy[LLM:internlm2_5-7b-chat]",
+    "leave_own_out": {
+     "kendall_tau": -0.27472527472527475,
+     "picks_real_winner": false,
+     "its_winner": "greedy[LLM:Qwen2.5-7B-Instruct_enjoy]"
+    }
+   },
+   "LLM:Qwen2.5-7B-Instruct_enjoy": {
+    "kendall_tau": 0.5047619047619049,
+    "kendall_CI": [
+     0.40952380952380957,
+     0.6000000000000001
+    ],
+    "spearman": 0.6535714285714285,
+    "picks_real_winner": false,
+    "winner_agreement_boot": 0.0,
+    "its_winner": "greedy[Learned:TwoTower]",
+    "leave_own_out": {
+     "kendall_tau": 0.4945054945054945,
+     "picks_real_winner": false,
+     "its_winner": "greedy[Learned:TwoTower]"
+    }
+   },
+   "LLM:Qwen2.5-7B-Instruct_fewshot": {
+    "kendall_tau": 0.4476190476190477,
+    "kendall_CI": [
+     0.37142857142857144,
+     0.5552021388344486
+    ],
+    "spearman": 0.6071428571428571,
+    "picks_real_winner": false,
+    "winner_agreement_boot": 0.0,
+    "its_winner": "diverse[DeepFM]",
+    "leave_own_out": {
+     "kendall_tau": 0.45054945054945056,
+     "picks_real_winner": false,
+     "its_winner": "diverse[DeepFM]"
+    }
+   },
+   "LLM:Qwen2.5-7B-Instruct_prob": {
+    "kendall_tau": 0.6190476190476191,
+    "kendall_CI": [
+     0.5238095238095238,
+     0.6957142857142854
+    ],
+    "spearman": 0.8107142857142855,
+    "picks_real_winner": false,
+    "winner_agreement_boot": 0.002,
+    "its_winner": "greedy[Learned:TwoTower]",
+    "leave_own_out": {
+     "kendall_tau": 0.5824175824175825,
+     "picks_real_winner": false,
+     "its_winner": "greedy[Learned:TwoTower]"
+    }
+   },
+   "LLM:Qwen2.5-3B_zeroshot_10hist": {
+    "kendall_tau": 0.33333333333333337,
+    "kendall_CI": [
+     0.21904761904761905,
+     0.4285714285714286
+    ],
+    "spearman": 0.5,
+    "picks_real_winner": false,
+    "winner_agreement_boot": 0.0,
+    "its_winner": "greedy[Learned:TwoTower]",
+    "leave_own_out": {
+     "kendall_tau": 0.4065934065934066,
+     "picks_real_winner": false,
+     "its_winner": "greedy[Learned:TwoTower]"
+    }
+   },
+   "LLM:Qwen2.5-3B_finetuned": {
+    "kendall_tau": 0.8476190476190477,
+    "kendall_CI": [
+     0.7333333333333334,
+     0.9047619047619049
+    ],
+    "spearman": 0.95,
+    "picks_real_winner": false,
+    "winner_agreement_boot": 0.104,
+    "its_winner": "greedy[LLM:Qwen2.5-3B_finetuned]",
+    "leave_own_out": {
+     "kendall_tau": 0.8461538461538461,
+     "picks_real_winner": true,
+     "its_winner": "greedy[Learned:DeepFM]"
+    }
+   }
+  },
+  "real_winner": "greedy[Learned:DeepFM]",
+  "population": {
+   "Learned:MF": {
+    "mean_pred": 0.049112448565423364,
+    "real_rate": 0.04132148415926093,
+    "user_rate_wasserstein": 0.01873911696538801,
+    "user_rate_spearman": 0.7302111717967122,
+    "between_user_std_pred": 0.027697540926832305,
+    "between_user_std_real": 0.048948746466392225,
+    "category_pref_spearman": 0.9455761063430982
+   },
+   "Learned:DeepFM": {
+    "mean_pred": 0.043497308260540476,
+    "real_rate": 0.04132148415926093,
+    "user_rate_wasserstein": 0.006013513759781552,
+    "user_rate_spearman": 0.7937258147634608,
+    "between_user_std_pred": 0.04036368701062527,
+    "between_user_std_real": 0.048948746466392225,
+    "category_pref_spearman": 0.9580413280839676
+   },
+   "Learned:TwoTower": {
+    "mean_pred": 0.043240726367243895,
+    "real_rate": 0.04132148415926093,
+    "user_rate_wasserstein": 0.007181905327562705,
+    "user_rate_spearman": 0.6832420403486744,
+    "between_user_std_pred": 0.03778959450445022,
+    "between_user_std_real": 0.048948746466392225,
+    "category_pref_spearman": 0.8405120945271983
+   },
+   "LLM:Qwen2.5-3B-Instruct": {
+    "mean_pred": 0.30872857516024094,
+    "real_rate": 0.04132148415926093,
+    "user_rate_wasserstein": 0.2673712869648907,
+    "user_rate_spearman": -0.021726959862614435,
+    "between_user_std_pred": 0.158114249474178,
+    "between_user_std_real": 0.048948746466392225,
+    "category_pref_spearman": 0.35592659935089777
+   },
+   "LLM:Qwen2.5-7B-Instruct": {
+    "mean_pred": 0.1395138634028582,
+    "real_rate": 0.04132148415926093,
+    "user_rate_wasserstein": 0.0981522896009297,
+    "user_rate_spearman": 0.24306488242148228,
+    "between_user_std_pred": 0.08311452500239332,
+    "between_user_std_real": 0.048948746466392225,
+    "category_pref_spearman": 0.1811909017333526
+   },
+   "LLM:Yi-1.5-9B-Chat": {
+    "mean_pred": 0.6284961429722618,
+    "real_rate": 0.04132148415926093,
+    "user_rate_wasserstein": 0.5871768097642643,
+    "user_rate_spearman": -0.4516335919539571,
+    "between_user_std_pred": 0.18702603446420218,
+    "between_user_std_real": 0.048948746466392225,
+    "category_pref_spearman": 0.41758492831912714
+   },
+   "LLM:internlm2_5-7b-chat": {
+    "mean_pred": 0.6779747566962672,
+    "real_rate": 0.04132148415926093,
+    "user_rate_wasserstein": 0.6366283522025022,
+    "user_rate_spearman": 0.33953922600961667,
+    "between_user_std_pred": 0.0660113906898495,
+    "between_user_std_real": 0.048948746466392225,
+    "category_pref_spearman": 0.5304397037230703
+   },
+   "LLM:Qwen2.5-7B-Instruct_enjoy": {
+    "mean_pred": 0.3484216567303822,
+    "real_rate": 0.04132148415926093,
+    "user_rate_wasserstein": 0.3070934354565983,
+    "user_rate_spearman": 0.256521423618586,
+    "between_user_std_pred": 0.1058634560091358,
+    "between_user_std_real": 0.048948746466392225,
+    "category_pref_spearman": 0.16872567999248314
+   },
+   "LLM:Qwen2.5-7B-Instruct_fewshot": {
+    "mean_pred": 0.029966138995807214,
+    "real_rate": 0.04132148415926093,
+    "user_rate_wasserstein": 0.012217438737203604,
+    "user_rate_spearman": 0.11127705083979064,
+    "between_user_std_pred": 0.03487340612884424,
+    "between_user_std_real": 0.048948746466392225,
+    "category_pref_spearman": 0.3975515362355869
+   },
+   "LLM:Qwen2.5-7B-Instruct_prob": {
+    "mean_pred": 0.5412332856986907,
+    "real_rate": 0.04132148415926093,
+    "user_rate_wasserstein": 0.49986925833956775,
+    "user_rate_spearman": 0.33606697229747723,
+    "between_user_std_pred": 0.07541889753373582,
+    "between_user_std_real": 0.048948746466392225,
+    "category_pref_spearman": 0.0438508693384158
+   },
+   "LLM:Qwen2.5-3B_zeroshot_10hist": {
+    "mean_pred": 0.24458071492748218,
+    "real_rate": 0.04132148415926093,
+    "user_rate_wasserstein": 0.20322747588655052,
+    "user_rate_spearman": -0.0380955199902259,
+    "between_user_std_pred": 0.14161719464815367,
+    "between_user_std_real": 0.048948746466392225,
+    "category_pref_spearman": 0.465442476074251
+   },
+   "LLM:Qwen2.5-3B_finetuned": {
+    "mean_pred": 0.2415829790215777,
+    "real_rate": 0.04132148415926093,
+    "user_rate_wasserstein": 0.20033006656680183,
+    "user_rate_spearman": 0.6632425267078494,
+    "between_user_std_pred": 0.18712901397955045,
+    "between_user_std_real": 0.048948746466392225,
+    "category_pref_spearman": 0.9164163911992783
+   }
+  }
+ },
+ "100users_with_32B": {
+  "policies": [
+   "greedy[Learned:MF]",
+   "greedy[Learned:DeepFM]",
+   "greedy[Learned:TwoTower]",
+   "greedy[LLM:Qwen2.5-3B-Instruct]",
+   "greedy[LLM:Qwen2.5-7B-Instruct]",
+   "greedy[LLM:Yi-1.5-9B-Chat]",
+   "greedy[LLM:internlm2_5-7b-chat]",
+   "greedy[LLM:Qwen2.5-7B-Instruct_enjoy]",
+   "greedy[LLM:Qwen2.5-7B-Instruct_fewshot]",
+   "greedy[LLM:Qwen2.5-7B-Instruct_prob]",
+   "greedy[LLM:Qwen2.5-3B_zeroshot_10hist]",
+   "greedy[LLM:Qwen2.5-3B_finetuned]",
+   "greedy[LLM:Qwen2.5-32B-Instruct-AWQ_base]",
+   "greedy[LLM:Qwen2.5-32B-Instruct-AWQ_fewshot]",
+   "greedy[LLM:Qwen2.5-32B-Instruct-AWQ_prob]",
+   "popularity",
+   "random",
+   "diverse[DeepFM]"
+  ],
+  "real_value": {
+   "greedy[Learned:MF]": 0.1457,
+   "greedy[Learned:DeepFM]": 0.1549,
+   "greedy[Learned:TwoTower]": 0.1237,
+   "greedy[LLM:Qwen2.5-3B-Instruct]": 0.0511,
+   "greedy[LLM:Qwen2.5-7B-Instruct]": 0.019,
+   "greedy[LLM:Yi-1.5-9B-Chat]": 0.0422,
+   "greedy[LLM:internlm2_5-7b-chat]": 0.0462,
+   "greedy[LLM:Qwen2.5-7B-Instruct_enjoy]": 0.034,
+   "greedy[LLM:Qwen2.5-7B-Instruct_fewshot]": 0.03,
+   "greedy[LLM:Qwen2.5-7B-Instruct_prob]": 0.025,
+   "greedy[LLM:Qwen2.5-3B_zeroshot_10hist]": 0.0403,
+   "greedy[LLM:Qwen2.5-3B_finetuned]": 0.1451,
+   "greedy[LLM:Qwen2.5-32B-Instruct-AWQ_base]": 0.0542,
+   "greedy[LLM:Qwen2.5-32B-Instruct-AWQ_fewshot]": 0.066,
+   "greedy[LLM:Qwen2.5-32B-Instruct-AWQ_prob]": 0.0491,
+   "popularity": 0.034,
+   "random": 0.0442,
+   "diverse[DeepFM]": 0.1182
+  },
+  "by_simulator": {
+   "Learned:MF": {
+    "kendall_tau": 0.8786932474905078,
+    "kendall_CI": [
+     0.721315352417581,
+     0.8954248366013072
+    ],
+    "spearman": 0.9623129831713757,
+    "picks_real_winner": false,
+    "winner_agreement_boot": 0.041,
+    "its_winner": "greedy[Learned:MF]",
+    "leave_own_out": {
+     "kendall_tau": 0.8782347614939279,
+     "picks_real_winner": true,
+     "its_winner": "greedy[Learned:DeepFM]"
+    }
+   },
+   "Learned:DeepFM": {
+    "kendall_tau": 0.8918080720799183,
+    "kendall_CI": [
+     0.7385620915032681,
+     0.9084967320261439
+    ],
+    "spearman": 0.9623129831713757,
+    "picks_real_winner": true,
+    "winner_agreement_boot": 0.89,
+    "its_winner": "greedy[Learned:DeepFM]",
+    "leave_own_out": {
+     "kendall_tau": 0.8782347614939279,
+     "picks_real_winner": true,
+     "its_winner": "greedy[Learned:MF]"
+    }
+   },
+   "Learned:TwoTower": {
+    "kendall_tau": 0.839348773722276,
+    "kendall_CI": [
+     0.6993464052287582,
+     0.8786932474905078
+    ],
+    "spearman": 0.946825113270549,
+    "picks_real_winner": false,
+    "winner_agreement_boot": 0.001,
+    "its_winner": "greedy[Learned:TwoTower]",
+    "leave_own_out": {
+     "kendall_tau": 0.863474513401593,
+     "picks_real_winner": true,
+     "its_winner": "greedy[Learned:DeepFM]"
+    }
+   },
+   "LLM:Qwen2.5-3B-Instruct": {
+    "kendall_tau": 0.301640965556443,
+    "kendall_CI": [
+     0.17647058823529413,
+     0.44590403603995915
+    ],
+    "spearman": 0.456375899744365,
+    "picks_real_winner": false,
+    "winner_agreement_boot": 0.0,
+    "its_winner": "greedy[Learned:TwoTower]",
+    "leave_own_out": {
+     "kendall_tau": 0.3616260782622056,
+     "picks_real_winner": false,
+     "its_winner": "greedy[Learned:TwoTower]"
+    }
+   },
+   "LLM:Qwen2.5-7B-Instruct": {
+    "kendall_tau": 0.5508226327552437,
+    "kendall_CI": [
+     0.411764705882353,
+     0.6342029150239886
+    ],
+    "spearman": 0.6763036523361065,
+    "picks_real_winner": false,
+    "winner_agreement_boot": 0.0,
+    "its_winner": "popularity",
+    "leave_own_out": {
+     "kendall_tau": 0.49446831109321987,
+     "picks_real_winner": false,
+     "its_winner": "popularity"
+    }
+   },
+   "LLM:Yi-1.5-9B-Chat": {
+    "kendall_tau": 0.24918166719880072,
+    "kendall_CI": [
+     0.13725490196078433,
+     0.3856209150326798
+    ],
+    "spearman": 0.34279818713830124,
+    "picks_real_winner": false,
+    "winner_agreement_boot": 0.046,
+    "its_winner": "random",
+    "leave_own_out": {
+     "kendall_tau": 0.2435440935235262,
+     "picks_real_winner": false,
+     "its_winner": "random"
+    }
+   },
+   "LLM:internlm2_5-7b-chat": {
+    "kendall_tau": -0.209837193430569,
+    "kendall_CI": [
+     -0.35947712418300654,
+     -0.13725490196078433
+    ],
+    "spearman": -0.3314404158776949,
+    "picks_real_winner": false,
+    "winner_agreement_boot": 0.0,
+    "its_winner": "greedy[LLM:internlm2_5-7b-chat]",
+    "leave_own_out": {
+     "kendall_tau": -0.2287838454311913,
+     "picks_real_winner": false,
+     "its_winner": "greedy[LLM:Qwen2.5-7B-Instruct_enjoy]"
+    }
+   },
+   "LLM:Qwen2.5-7B-Instruct_enjoy": {
+    "kendall_tau": 0.5245929835764225,
+    "kendall_CI": [
+     0.39869281045751637,
+     0.607843137254902
+    ],
+    "spearman": 0.6721735536958859,
+    "picks_real_winner": false,
+    "winner_agreement_boot": 0.004,
+    "its_winner": "greedy[Learned:TwoTower]",
+    "leave_own_out": {
+     "kendall_tau": 0.5147058823529411,
+     "picks_real_winner": false,
+     "its_winner": "greedy[Learned:TwoTower]"
+    }
+   },
+   "LLM:Qwen2.5-7B-Instruct_fewshot": {
+    "kendall_tau": 0.4327892114505486,
+    "kendall_CI": [
+     0.3409854393246746,
+     0.542483660130719
+    ],
+    "spearman": 0.6112545987526335,
+    "picks_real_winner": false,
+    "winner_agreement_boot": 0.0,
+    "its_winner": "popularity",
+    "leave_own_out": {
+     "kendall_tau": 0.39114657444687545,
+     "picks_real_winner": false,
+     "its_winner": "popularity"
+    }
+   },
+   "LLM:Qwen2.5-7B-Instruct_prob": {
+    "kendall_tau": 0.6295115802917071,
+    "kendall_CI": [
+     0.5163398692810458,
+     0.7214197235091022
+    ],
+    "spearman": 0.8146619567834931,
+    "picks_real_winner": false,
+    "winner_agreement_boot": 0.005,
+    "its_winner": "greedy[Learned:TwoTower]",
+    "leave_own_out": {
+     "kendall_tau": 0.5977900477395643,
+     "picks_real_winner": false,
+     "its_winner": "greedy[Learned:TwoTower]"
+    }
+   },
+   "LLM:Qwen2.5-3B_zeroshot_10hist": {
+    "kendall_tau": 0.3541002639140852,
+    "kendall_CI": [
+     0.21568627450980396,
+     0.47712418300653603
+    ],
+    "spearman": 0.514197280707452,
+    "picks_real_winner": false,
+    "winner_agreement_boot": 0.0,
+    "its_winner": "greedy[Learned:TwoTower]",
+    "leave_own_out": {
+     "kendall_tau": 0.3468658301698706,
+     "picks_real_winner": false,
+     "its_winner": "greedy[Learned:TwoTower]"
+    }
+   },
+   "LLM:Qwen2.5-3B_finetuned": {
+    "kendall_tau": 0.8000042999540444,
+    "kendall_CI": [
+     0.6862745098039217,
+     0.8695163507951057
+    ],
+    "spearman": 0.9230770460892811,
+    "picks_real_winner": false,
+    "winner_agreement_boot": 0.076,
+    "its_winner": "greedy[LLM:Qwen2.5-3B_finetuned]",
+    "leave_own_out": {
+     "kendall_tau": 0.8044335210322533,
+     "picks_real_winner": true,
+     "its_winner": "greedy[Learned:DeepFM]"
+    }
+   },
+   "LLM:Qwen2.5-32B-Instruct-AWQ_base": {
+    "kendall_tau": -0.05245929835764225,
+    "kendall_CI": [
+     -0.18954248366013074,
+     0.026229649178821125
+    ],
+    "spearman": -0.15384617434821352,
+    "picks_real_winner": false,
+    "winner_agreement_boot": 0.0,
+    "its_winner": "greedy[LLM:Qwen2.5-32B-Instruct-AWQ_base]",
+    "leave_own_out": {
+     "kendall_tau": -0.095941612600177,
+     "picks_real_winner": false,
+     "its_winner": "greedy[LLM:Qwen2.5-32B-Instruct-AWQ_fewshot]"
+    }
+   },
+   "LLM:Qwen2.5-32B-Instruct-AWQ_fewshot": {
+    "kendall_tau": -0.07868894753646338,
+    "kendall_CI": [
+     -0.24183006535947715,
+     -0.006535947712418302
+    ],
+    "spearman": -0.19617968541047362,
+    "picks_real_winner": false,
+    "winner_agreement_boot": 0.0,
+    "its_winner": "greedy[LLM:Qwen2.5-32B-Instruct-AWQ_fewshot]",
+    "leave_own_out": {
+     "kendall_tau": -0.14022235687718176,
+     "picks_real_winner": false,
+     "its_winner": "greedy[LLM:Qwen2.5-32B-Instruct-AWQ_base]"
+    }
+   },
+   "LLM:Qwen2.5-32B-Instruct-AWQ_prob": {
+    "kendall_tau": -0.07868894753646338,
+    "kendall_CI": [
+     -0.22295201801997958,
+     -0.006535947712418302
+    ],
+    "spearman": -0.1703665689090955,
+    "picks_real_winner": false,
+    "winner_agreement_boot": 0.0,
+    "its_winner": "greedy[LLM:Qwen2.5-32B-Instruct-AWQ_prob]",
+    "leave_own_out": {
+     "kendall_tau": -0.095941612600177,
+     "picks_real_winner": false,
+     "its_winner": "greedy[LLM:Qwen2.5-32B-Instruct-AWQ_base]"
+    }
+   }
+  },
+  "real_winner": "greedy[Learned:DeepFM]",
+  "population": {
+   "Learned:MF": {
+    "mean_pred": 0.05026107111033087,
+    "real_rate": 0.04228393511776227,
+    "user_rate_wasserstein": 0.019651848945759942,
+    "user_rate_spearman": 0.7674516586222242,
+    "between_user_std_pred": 0.0289233246924369,
+    "between_user_std_real": 0.051673768170691844,
+    "category_pref_spearman": 0.8564175255453614
+   },
+   "Learned:DeepFM": {
+    "mean_pred": 0.04362076404796554,
+    "real_rate": 0.04228393511776227,
+    "user_rate_wasserstein": 0.007762447878903355,
+    "user_rate_spearman": 0.8162782865330007,
+    "between_user_std_pred": 0.039927241412758926,
+    "between_user_std_real": 0.051673768170691844,
+    "category_pref_spearman": 0.8758612428528891
+   },
+   "Learned:TwoTower": {
+    "mean_pred": 0.04544471961513969,
+    "real_rate": 0.04228393511776227,
+    "user_rate_wasserstein": 0.00951055647447064,
+    "user_rate_spearman": 0.7365118941561662,
+    "between_user_std_pred": 0.03906188725695879,
+    "between_user_std_real": 0.051673768170691844,
+    "category_pref_spearman": 0.6809770877705418
+   },
+   "LLM:Qwen2.5-3B-Instruct": {
+    "mean_pred": 0.30154860542179623,
+    "real_rate": 0.04228393511776227,
+    "user_rate_wasserstein": 0.2593150172217595,
+    "user_rate_spearman": 0.029905633201354875,
+    "between_user_std_pred": 0.1604151414602945,
+    "between_user_std_real": 0.051673768170691844,
+    "category_pref_spearman": 0.4042952253944569
+   },
+   "LLM:Qwen2.5-7B-Instruct": {
+    "mean_pred": 0.1516473799798182,
+    "real_rate": 0.04228393511776227,
+    "user_rate_wasserstein": 0.1093345526491285,
+    "user_rate_spearman": 0.2933686100576819,
+    "between_user_std_pred": 0.09041692258726827,
+    "between_user_std_real": 0.051673768170691844,
+    "category_pref_spearman": 0.2563441810544179
+   },
+   "LLM:Yi-1.5-9B-Chat": {
+    "mean_pred": 0.6204721888624368,
+    "real_rate": 0.04228393511776227,
+    "user_rate_wasserstein": 0.5782384822215578,
+    "user_rate_spearman": -0.4359344272009322,
+    "between_user_std_pred": 0.18833614118537065,
+    "between_user_std_real": 0.051673768170691844,
+    "category_pref_spearman": 0.44988739011555645
+   },
+   "LLM:internlm2_5-7b-chat": {
+    "mean_pred": 0.6758534466064948,
+    "real_rate": 0.04228393511776227,
+    "user_rate_wasserstein": 0.633568402511601,
+    "user_rate_spearman": 0.34574254870203297,
+    "between_user_std_pred": 0.061737743912118795,
+    "between_user_std_real": 0.051673768170691844,
+    "category_pref_spearman": 0.5506818327097521
+   },
+   "LLM:Qwen2.5-7B-Instruct_enjoy": {
+    "mean_pred": 0.36033265573982187,
+    "real_rate": 0.04228393511776227,
+    "user_rate_wasserstein": 0.31808024090905085,
+    "user_rate_spearman": 0.2693972068462219,
+    "between_user_std_pred": 0.10815628956112441,
+    "between_user_std_real": 0.051673768170691844,
+    "category_pref_spearman": 0.2127634353651315
+   },
+   "LLM:Qwen2.5-7B-Instruct_fewshot": {
+    "mean_pred": 0.0315946316755282,
+    "real_rate": 0.04228393511776227,
+    "user_rate_wasserstein": 0.011936752563660119,
+    "user_rate_spearman": 0.16739097988719762,
+    "between_user_std_pred": 0.03584298321510105,
+    "between_user_std_real": 0.051673768170691844,
+    "category_pref_spearman": 0.4130113745323141
+   },
+   "LLM:Qwen2.5-7B-Instruct_prob": {
+    "mean_pred": 0.5463089450272636,
+    "real_rate": 0.04228393511776227,
+    "user_rate_wasserstein": 0.5039856951585563,
+    "user_rate_spearman": 0.3910158534881613,
+    "between_user_std_pred": 0.07890359033362615,
+    "between_user_std_real": 0.051673768170691844,
+    "category_pref_spearman": 0.1329771471032072
+   },
+   "LLM:Qwen2.5-3B_zeroshot_10hist": {
+    "mean_pred": 0.2290031042624176,
+    "real_rate": 0.04228393511776227,
+    "user_rate_wasserstein": 0.18663973596266786,
+    "user_rate_spearman": -0.04900699964299227,
+    "between_user_std_pred": 0.13426225630564076,
+    "between_user_std_real": 0.051673768170691844,
+    "category_pref_spearman": 0.519169601211345
+   },
+   "LLM:Qwen2.5-3B_finetuned": {
+    "mean_pred": 0.23655126892350703,
+    "real_rate": 0.04228393511776227,
+    "user_rate_wasserstein": 0.19437189426120494,
+    "user_rate_spearman": 0.6822620894967724,
+    "between_user_std_pred": 0.18987075331712092,
+    "between_user_std_real": 0.051673768170691844,
+    "category_pref_spearman": 0.8570879985559657
+   },
+   "LLM:Qwen2.5-32B-Instruct-AWQ_base": {
+    "mean_pred": 0.7093986593103373,
+    "real_rate": 0.04228393511776227,
+    "user_rate_wasserstein": 0.6671053780940063,
+    "user_rate_spearman": 0.41761467159889587,
+    "between_user_std_pred": 0.1540783657860114,
+    "between_user_std_real": 0.051673768170691844,
+    "category_pref_spearman": 0.5149232721441839
+   },
+   "LLM:Qwen2.5-32B-Instruct-AWQ_fewshot": {
+    "mean_pred": 0.49675894384843816,
+    "real_rate": 0.04228393511776227,
+    "user_rate_wasserstein": 0.45449044514858056,
+    "user_rate_spearman": 0.3939859746786457,
+    "between_user_std_pred": 0.15030987942923038,
+    "between_user_std_real": 0.051673768170691844,
+    "category_pref_spearman": 0.5737014060738368
+   },
+   "LLM:Qwen2.5-32B-Instruct-AWQ_prob": {
+    "mean_pred": 0.6882976014495393,
+    "real_rate": 0.04228393511776227,
+    "user_rate_wasserstein": 0.6459782618179322,
+    "user_rate_spearman": 0.3698642616903393,
+    "between_user_std_pred": 0.050303270229045946,
+    "between_user_std_real": 0.051673768170691844,
+    "category_pref_spearman": 0.46983035377802995
+   }
+  }
+ }
+}

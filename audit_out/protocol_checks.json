@@ -1,0 +1,66 @@
+{
+ "gt_pairs_absent_from_all_logs": {
+  "pass": true,
+  "overlapping_rows": 0,
+  "log_rows": 12530806,
+  "gt_pairs": 4676570
+ },
+ "training_logs_before_t80": {
+  "pass": true,
+  "train_max": 1598650255.432,
+  "t80": 1598650255.457,
+  "val_min": 1598650255.457
+ },
+ "dev_test_disjoint": {
+  "pass": true,
+  "dev": 423,
+  "test": 988
+ },
+ "llm_users_subset_of_test": {
+  "pass": true,
+  "n": 300
+ },
+ "llm_candidates_in_small_matrix": {
+  "pass": true,
+  "n": 200,
+  "seed_users": 7,
+  "seed_items": 8
+ },
+ "eval_histories_from_training_logs": {
+  "pass": true,
+  "history_max_ts": 1598650073.658,
+  "history_pairs_in_gt": 0
+ },
+ "candidate_videos_in_eval_histories_info": {
+  "pass": true,
+  "rows": 0,
+  "note": "small-matrix videos never occur in big-matrix rows of small-matrix users, so 0 expected"
+ },
+ "ft_examples_window_and_strict_history": {
+  "pass": true,
+  "n": 8000,
+  "pos_rate": 0.5,
+  "examples_in_gt": 0,
+  "ft_users_overlapping_llm_test_users": 52,
+  "note": "examples use logged interactions of any user (incl. test users' logs) but never small-matrix videos of small users"
+ },
+ "platform_stats_from_training_logs": {
+  "pass": true,
+  "user_rate_source": "tr (<t80)",
+  "item_rate_source": "tr (<t80), smoothed k=20",
+  "popularity_source": "big matrix counts (all logs; contains no GT pairs)"
+ },
+ "timing_info": {
+  "pass": true,
+  "big_ts": [
+   1592872451.373,
+   1599694332.427
+  ],
+  "small_ts": [
+   1593800606.06,
+   1599321443.683
+  ],
+  "t50": 1596668785.038,
+  "t80": 1598650255.457
+ }
+}
