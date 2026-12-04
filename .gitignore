@@ -33,3 +33,6 @@ mind_prompts.json
 ft_eval.json
 release_anon/
 paper_b/build.log
+
+# LaTeX build output
+*.out
